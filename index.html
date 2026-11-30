@@ -26,7 +26,7 @@ body { background:#f0f3f8; color:#333; padding:16px; }
 .kpi .name { font-size:13px; color:#888; }
 .kpi .val { font-size:26px; font-weight:700; margin-top:6px; color:#1e293b; }
 .kpi .val small { font-size:13px; color:#94a3b8; font-weight:400; }
-.kpi .extra { font-size:12px; color:#94a3b8; margin-top:4px; }
+.kpi .extra { font-size:12px; color:#94a3b8; margin-top:4px; line-height:1.7; }
 .grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
 @media (max-width:1000px){ .grid{grid-template-columns:1fr;} }
 .card { background:#fff; border-radius:12px; padding:16px 18px; box-shadow:0 1px 4px rgba(0,0,0,.05); }
@@ -208,10 +208,10 @@ function renderKpis(arr){
   const goal = goalArr.reduce((s,r)=>s+(+r['总GMV目标']||0),0);
   const top1 = [...arr].sort((a,b)=>(b['总GMV']||0)-(a['总GMV']||0))[0];
   const html = `
-  <div class="kpi cyan"><div class="name">会客厅数量</div><div class="val">${arr.length}<small> 家</small></div><div class="extra">标准会客厅：${stdCount} 家，卫星会客厅：${satCount} 家</div></div>
+  <div class="kpi cyan"><div class="name">会客厅数量</div><div class="val">${arr.length}<small> 家</small></div><div class="extra">标准会客厅：${stdCount} 家<br>卫星会客厅：${satCount} 家</div></div>
   <div class="kpi green"><div class="name">总GMV≥10万 会客厅</div><div class="val">${ge100k}<small> 家</small></div><div class="extra">占当前范围 ${arr.length?pct(ge100k/arr.length):'-'}</div></div>
   <div class="kpi orange"><div class="name">总GMV≤1万 会客厅</div><div class="val">${le10k}<small> 家</small></div><div class="extra">占当前范围 ${arr.length?pct(le10k/arr.length):'-'}</div></div>
-  <div class="kpi blue"><div class="name">总GMV（元）</div><div class="val">¥${fmt2(total)}</div><div class="extra">目标 ¥${fmt2(goal)} · 达成 ${goal?pct(total/goal):'-'}</div></div>
+  <div class="kpi blue"><div class="name">总GMV（元）</div><div class="val">¥${fmt2(total)}</div><div class="extra">目标 ¥${fmt2(goal)}<br>达成 ${goal?pct(total/goal):'-'}</div></div>
   <div class="kpi orange"><div class="name">优选品GMV / 总GMV 占比</div><div class="val">${total?pct(yx/total):'-'}</div><div class="extra">优选品GMV ¥${fmt2(yx)}</div></div>
   <div class="kpi green"><div class="name">分享官活跃率</div><div class="val">${allOff?pct(actOff/allOff):'-'}</div><div class="extra">活跃 ${actOff} / 全部 ${allOff} 人</div></div>
   <div class="kpi purple"><div class="name">新增激活分享官总数</div><div class="val">${fmt(newOff)}<small> 人</small></div><div class="extra">${allOff?'占全部分享官 '+pct(newOff/allOff):'本期新激活之和'}</div></div>
