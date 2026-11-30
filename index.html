@@ -101,7 +101,7 @@ tr:hover td { background:#f8fafc; }
 <div class="grid">
   <div class="card"><h3>🏆 会客厅总GMV排名 <span id="rankSub"></span></h3><div class="chart" id="c1"></div></div>
   <div class="card"><h3>🍊 优选品GMV / 总GMV 占比 <span>仅展示优选品GMV≥5000的会客厅 · 橙色线为整体平均</span></h3><div class="chart" id="c2"></div></div>
-  <div class="card"><h3>💰 活跃分享官人均GMV <span>仅展示活跃分享官≥10人的会客厅 · 青色线为整体平均</span></h3><div class="chart" id="c3"></div></div>
+  <div class="card"><h3>💰 活跃分享官人均GMV <span>仅展示活跃分享官≥10人的会客厅 · 橙色虚线为整体平均</span></h3><div class="chart" id="c3"></div></div>
   <div class="card"><h3>🔥 分享官活跃率 <span>仅展示活跃分享官≥10人的会客厅</span></h3><div class="chart" id="c4"></div></div>
 </div>
 
@@ -226,6 +226,7 @@ function barOption(names, values, color, avgLine, fmtFn, nameW, avgFmt, extraLab
     tooltip:{trigger:'axis',axisPointer:{type:'shadow'},valueFormatter:v=>fmtFn(v)},
     xAxis:{type:'value',
       axisLabel:isMobile?{show:false}:{formatter:v=>fmtFn(v)},
+      max: v => (avgLine!=null ? Math.max(v.max, avgLine*1.06) : v.max),
       splitLine:{lineStyle:{color:'#f1f5f9'}}},
     yAxis:{type:'category',data:names,axisLabel:{width:isMobile?86:(nameW||110),overflow:'truncate',fontSize:isMobile?11:12},inverse:true},
     series:[{
