@@ -99,9 +99,9 @@ tr:hover td { background:#f8fafc; }
 
 <div class="grid">
   <div class="card"><h3>🏆 会客厅总GMV排名 <span id="rankSub"></span></h3><div class="chart" id="c1"></div></div>
-  <div class="card"><h3>🍊 优选品GMV / 总GMV 占比 <span>TOP 会客厅 vs 整体平均（橙色线）</span></h3><div class="chart" id="c2"></div></div>
-  <div class="card"><h3>💰 活跃分享官人均GMV <span>TOP 会客厅（青色线为整体平均）</span></h3><div class="chart" id="c3"></div></div>
-  <div class="card"><h3>🔥 分享官活跃率 <span>活跃分享官数 ÷ 全部分享官</span></h3><div class="chart" id="c4"></div></div>
+  <div class="card"><h3>🍊 优选品GMV / 总GMV 占比 <span>仅展示优选品GMV≥5000的会客厅 · 橙色线为整体平均</span></h3><div class="chart" id="c2"></div></div>
+  <div class="card"><h3>💰 活跃分享官人均GMV <span>仅展示活跃分享官≥10人的会客厅 · 青色线为整体平均</span></h3><div class="chart" id="c3"></div></div>
+  <div class="card"><h3>🔥 分享官活跃率 <span>仅展示活跃分享官≥10人的会客厅</span></h3><div class="chart" id="c4"></div></div>
 </div>
 
 <div class="card" style="margin-top:14px;">
@@ -176,6 +176,8 @@ function filtered(){
 
 function renderKpis(arr){
   const ge100k = arr.filter(r=>(+r['总GMV']||0)>=100000).length;
+  const satCount = arr.filter(r=>String(r['组织名称']||'').includes('（卫星）')).length;
+  const stdCount = arr.length - satCount;
   const le10k = arr.filter(r=>(+r['总GMV']||0)<=10000).length;
   const total = arr.reduce((s,r)=>s+(+r['总GMV']||0),0);
   const yx = arr.reduce((s,r)=>s+(+r['优选品GMV']||0),0);
@@ -187,7 +189,7 @@ function renderKpis(arr){
   const goal = goalArr.reduce((s,r)=>s+(+r['总GMV目标']||0),0);
   const top1 = [...arr].sort((a,b)=>(b['总GMV']||0)-(a['总GMV']||0))[0];
   const html = `
-  <div class="kpi cyan"><div class="name">会客厅数量</div><div class="val">${arr.length}<small> 家</small></div><div class="extra">GMV榜首：${top1?top1['组织名称']:''}（¥${top1?fmt2(top1['总GMV']):'0.00'}）</div></div>
+  <div class="kpi cyan"><div class="name">会客厅数量</div><div class="val">${arr.length}<small> 家</small></div><div class="extra">标准会客厅：${stdCount} 家，卫星会客厅：${satCount} 家</div></div>
   <div class="kpi green"><div class="name">总GMV≥10万 会客厅</div><div class="val">${ge100k}<small> 家</small></div><div class="extra">占当前范围 ${arr.length?pct(ge100k/arr.length):'-'}</div></div>
   <div class="kpi orange"><div class="name">总GMV≤1万 会客厅</div><div class="val">${le10k}<small> 家</small></div><div class="extra">占当前范围 ${arr.length?pct(le10k/arr.length):'-'}</div></div>
   <div class="kpi blue"><div class="name">总GMV（元）</div><div class="val">¥${fmt2(total)}</div><div class="extra">目标 ¥${fmt2(goal)} · 达成 ${goal?pct(total/goal):'-'}</div></div>
@@ -228,19 +230,19 @@ function renderCharts(f){
   const avgYx = f.all.reduce((s,r)=>s+(+r['优选品GMV']||0),0);
   const avgT = f.all.reduce((s,r)=>s+(+r['总GMV']||0),0);
   const avgRatio = avgT ? avgYx/avgT : 0;
-  const sortedRatio = [...f.all].sort((a,b)=>(b['优选品占比']||0)-(a['优选品占比']||0)).slice(0,t.length);
+  const sortedRatio = f.all.filter(r=>(+r['优选品GMV']||0)>=5000).sort((a,b)=>(b['优选品占比']||0)-(a['优选品占比']||0)).slice(0,t.length);
   const yxLabels = sortedRatio.map(r=>'（优选 ¥'+fmt2(+r['优选品GMV']||0)+'）');
   getChart('c2').setOption(barOption(sortedRatio.map(zoneName), sortedRatio.map(r=>+((r['优选品占比']||0)*100).toFixed(2)), '#f59e0b', +(avgRatio*100).toFixed(2), v=>v+'%', 130, v=>v.toFixed(2)+'%', yxLabels), true);
 
   // c3 活跃分享官人均GMV
   const avgPer = avgT ? avgT/Math.max(f.all.reduce((s,r)=>s+(+r['活跃分享官数']||0),0),1) : 0;
-  const sortedPer = [...f.all].sort((a,b)=>(b['活跃分享官人均GMV']||0)-(a['活跃分享官人均GMV']||0)).slice(0,t.length);
+  const sortedPer = f.all.filter(r=>(+r['活跃分享官数']||0)>=10).sort((a,b)=>(b['活跃分享官人均GMV']||0)-(a['活跃分享官人均GMV']||0)).slice(0,t.length);
   const perLabels = sortedPer.map(r=>'（活跃 '+fmt(+r['活跃分享官数']||0)+' 人）');
   getChart('c3').setOption(barOption(sortedPer.map(zoneName), sortedPer.map(r=>+(r['活跃分享官人均GMV']||0).toFixed(2)), '#06b6d4', +avgPer.toFixed(2), v=>fmt2(v)+'元', 130, v=>fmt2(v)+'元', perLabels), true);
 
   // c4 分享官活跃率
   const avgAct = f.all.reduce((s,r)=>s+(+r['全部分享官']||0),0) ? f.all.reduce((s,r)=>s+(+r['活跃分享官数']||0),0)/f.all.reduce((s,r)=>s+(+r['全部分享官']||0),0) : 0;
-  const sortedAct = [...f.all].sort((a,b)=>(b['分享官活跃率']||0)-(a['分享官活跃率']||0)).slice(0,t.length);
+  const sortedAct = f.all.filter(r=>(+r['活跃分享官数']||0)>=10).sort((a,b)=>(b['分享官活跃率']||0)-(a['分享官活跃率']||0)).slice(0,t.length);
   const actLabels = sortedAct.map(r=>'（活跃 '+fmt(+r['活跃分享官数']||0)+' 人）');
   getChart('c4').setOption(barOption(sortedAct.map(zoneName), sortedAct.map(r=>+((r['分享官活跃率']||0)*100).toFixed(2)), '#10b981', +(avgAct*100).toFixed(2), v=>v+'%', 130, v=>v.toFixed(2)+'%', actLabels), true);
 
