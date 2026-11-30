@@ -82,6 +82,7 @@ tr:hover td { background:#f8fafc; }
 
 <div class="filters">
   <label>大区：<select id="fZone"><option value="">全部大区</option></select></label>
+  <label>1V1陪跑：<select id="fCoach"><option value="">全部人员</option><option>小玉</option><option>嘉慧</option><option>俊华</option><option>雨露</option><option>星星</option><option>供应链</option><option>芳姐</option></select></label>
   <label>会客厅：<input id="fName" type="text" placeholder="搜索会客厅名称"></label>
   <label>排序指标：<select id="fSort">
     <option value="total">总GMV</option>
@@ -143,6 +144,16 @@ const RAW = [[1, "西咸会客厅", "一区", 33922.11, 82300, 0.412176306196841
 
 const COLS = ["排序","组织名称","大区","总GMV","总GMV目标","总GMV达成率","优选品GMV","优选品占比","全部分享官","活跃分享官数","分享官活跃率","协理人数量","协理人人均分享官数","活跃分享官人均GMV","销量","客单价","新增激活分享官","优选品销量"];
 
+const COACH_MAP = {
+  '小玉': ['郑州京莎广场会客厅','西安雁塔会客厅'],
+  '嘉慧': ['崇州城北会客厅','重庆渝中区会客厅'],
+  '俊华': ['贵阳会客厅','西安大明宫万达会客厅'],
+  '雨露': ['西咸会客厅','重庆两江新区红旗河沟会客厅','成都城中会客厅'],
+  '星星': ['厦门振业会客厅','玉林会客厅'],
+  '供应链': ['西安欧亚国际浐灞会客厅','郑州管城会客厅'],
+  '芳姐': ['深圳罗湖会客厅','成都香雅院子会客厅','苏州昆山会客厅','杭州会客厅','江西赣州会客厅','贵港会客厅','南宁兴宁会客厅']
+};
+
 let records = RAW.filter(r => typeof r[0] === 'number').map(r => {
   const o = {};
   COLS.forEach((c,i) => o[c] = r[i]);
@@ -163,8 +174,11 @@ const pct = n => n==null||isNaN(n) ? '-' : (n*100).toFixed(2)+'%';
 function filtered(){
   const zone = document.getElementById('fZone').value;
   const kw = document.getElementById('fName').value.trim();
+  const coach = document.getElementById('fCoach').value;
+  const coachSet = coach ? COACH_MAP[coach]||[] : null;
   let arr = records.filter(r =>
     (!zone || r['大区']===zone) &&
+    (!coachSet || coachSet.includes(r['组织名称'])) &&
     (!kw || (r['组织名称']||'').includes(kw))
   );
   const sortKey = document.getElementById('fSort').value;
@@ -386,11 +400,12 @@ function initZoneFilter(){
 function resetFilters(){
   document.getElementById('fZone').value='';
   document.getElementById('fName').value='';
+  document.getElementById('fCoach').value='';
   document.getElementById('fSort').value='total';
   document.getElementById('fTop').value='10';
   render();
 }
-['fZone','fName','fSort','fTop'].forEach(id=>{
+['fZone','fName','fSort','fTop','fCoach'].forEach(id=>{
   document.getElementById(id).addEventListener(id==='fName'?'input':'change', render);
 });
 
