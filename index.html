@@ -82,7 +82,7 @@ tr:hover td { background:#f8fafc; }
 
 <div class="filters">
   <label>大区：<select id="fZone"><option value="">全部大区</option></select></label>
-  <label>1V1陪跑：<select id="fCoach"><option value="">全部人员</option><option>小玉</option><option>嘉慧</option><option>俊华</option><option>雨露</option><option>星星</option><option>供应链</option><option>芳姐</option></select></label>
+  <label>1V1陪跑：<select id="fCoach"><option value="">不筛选（全部116家）</option><option value="__ALL__">全部陪跑人员（20家）</option><option>小玉</option><option>嘉慧</option><option>俊华</option><option>雨露</option><option>星星</option><option>供应链</option><option>芳姐</option></select></label>
   <label>会客厅：<input id="fName" type="text" placeholder="搜索会客厅名称"></label>
   <label>排序指标：<select id="fSort">
     <option value="total">总GMV</option>
@@ -175,7 +175,12 @@ function filtered(){
   const zone = document.getElementById('fZone').value;
   const kw = document.getElementById('fName').value.trim();
   const coach = document.getElementById('fCoach').value;
-  const coachSet = coach ? COACH_MAP[coach]||[] : null;
+  let coachSet = null;
+  if(coach === '__ALL__'){
+    coachSet = [...new Set(Object.values(COACH_MAP).flat())];
+  } else if(coach){
+    coachSet = COACH_MAP[coach]||[];
+  }
   let arr = records.filter(r =>
     (!zone || r['大区']===zone) &&
     (!coachSet || coachSet.includes(r['组织名称'])) &&
