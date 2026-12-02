@@ -100,7 +100,7 @@ tr:hover td { background:#f8fafc; }
 
 <div class="grid">
   <div class="card"><h3>🏆 会客厅总GMV排名 <span id="rankSub"></span></h3><div class="chart" id="c1"></div></div>
-  <div class="card"><h3>🍊 优选品GMV / 总GMV 占比 <span>仅展示优选品GMV≥5000的会客厅 · 橙色线为整体平均</span></h3><div class="chart" id="c2"></div></div>
+  <div class="card"><h3>🍊 优选品GMV / 总GMV 占比 <span>按时间进度动态门槛</span></h3><div class="chart" id="c2"></div></div>
   <div class="card"><h3>💰 活跃分享官人均GMV <span>仅展示活跃分享官≥10人的会客厅 · 橙色虚线为整体平均</span></h3><div class="chart" id="c3"></div></div>
   <div class="card"><h3>🔥 分享官活跃率 <span>仅展示活跃分享官≥10人的会客厅</span></h3><div class="chart" id="c4"></div></div>
 </div>
@@ -238,6 +238,18 @@ function barOption(names, values, color, avgLine, fmtFn, nameW, avgFmt, extraLab
   };
 }
 
+// 时间进度门槛：优选品GMV 门槛 = 5000 × (日期/当月天数)
+function yxThreshold(){
+  const label = document.getElementById('dataInfo').textContent; // 如“当前数据：12.1 会客厅业绩（117 家）”
+  // 取时间段末端的 月.日（支持 12.1 或 11.1-11.30 两种格式）
+  const m = label.match(/(\d{1,2})\.(\d{1,2})(?!.*\d{1,2}\.\d{1,2})/);
+  if(!m) return 5000; // 无法识别时退回固定5000
+  const month = +m[1], day = +m[2];
+  const year = new Date().getFullYear();
+  const daysInMonth = new Date(year, month, 0).getDate();
+  return Math.round(5000 * day / daysInMonth);
+}
+
 function renderCharts(f){
   const t = f.top;
   const zoneName = r => r['组织名称'] + (r['大区'] ? '（'+r['大区']+'）' : '');
@@ -250,7 +262,9 @@ function renderCharts(f){
   const avgYx = f.all.reduce((s,r)=>s+(+r['优选品GMV']||0),0);
   const avgT = f.all.reduce((s,r)=>s+(+r['总GMV']||0),0);
   const avgRatio = avgT ? avgYx/avgT : 0;
-  const sortedRatio = f.all.filter(r=>(+r['优选品GMV']||0)>=5000).sort((a,b)=>(b['优选品占比']||0)-(a['优选品占比']||0)).slice(0,t.length);
+  const thYx = yxThreshold();
+  document.querySelector('#c2').closest('.card').querySelector('h3 span').textContent = '仅展示优选品GMV≥'+fmt(thYx)+'（5000×时间进度）的会客厅 · 橙色线为整体平均';
+  const sortedRatio = f.all.filter(r=>(+r['优选品GMV']||0)>=thYx).sort((a,b)=>(b['优选品占比']||0)-(a['优选品占比']||0)).slice(0,t.length);
   const yxLabels = sortedRatio.map(r=>'（优选 ¥'+fmt2(+r['优选品GMV']||0)+'）');
   getChart('c2').setOption(barOption(sortedRatio.map(zoneName), sortedRatio.map(r=>+((r['优选品占比']||0)*100).toFixed(2)), '#f59e0b', +(avgRatio*100).toFixed(2), v=>v+'%', 130, v=>v.toFixed(2)+'%', yxLabels), true);
 
