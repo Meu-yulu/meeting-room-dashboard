@@ -474,6 +474,8 @@ document.getElementById('fileInput').addEventListener('change', e=>{
 });
 
 initZoneFilter();
+const fCoachSel = document.getElementById('fCoach');
+fCoachSel.options[0].textContent = '不筛选（全部'+records.length+'家）';
 render();
 </script>
 </body>
