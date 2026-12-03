@@ -76,7 +76,7 @@ tr:hover td { background:#f8fafc; }
 #detailTable { border-collapse:separate; border-spacing:0; }
 #detailTable th, #detailTable td { white-space:nowrap; }
 #detailTable td.sticky, #detailTable th.sticky { position:sticky; background:#fff; z-index:2; }
-#detailTable th.sticky { z-index:3; background:#f1f5f9; }
+#detailTable th.sticky { z-index:6; background:#1e3a8a; }
 #detailTable tr:hover td.sticky { background:#f0f7ff; }
 #detailTable th.sticky-last { box-shadow: 2px 0 0 #cbd5e1; }
 #detailTable td.sticky-last { box-shadow: 2px 0 0 #e2e8f0; }
@@ -363,9 +363,9 @@ function renderCharts(f){
 }
 
 // ===== 明细表：新表全字段 + 旗下卫星GMV，前4列冻结 =====
-const STICKY_COLS = ['组织名称','类型','挂靠情况'];
-const STICKY_W = [190, 96, 150];
-const TABLE_COLS = ["组织名称","类型","挂靠情况","大区","总GMV","总GMV目标","总GMV达成率","优选品GMV","优选品占比","旗下卫星GMV","全部分享官","活跃分享官数","分享官活跃率","活跃分享官人均GMV","协理人数量","新增激活分享官","新增激活分享官目标","协理人人均新增激活分享官数","协理人人均活跃分享官数","销量","客单价","优选品销量","优选品活跃分享官人均GMV","优选品客单价"];
+const STICKY_COLS = ['组织名称'];
+const STICKY_W = [190];
+const TABLE_COLS = ["组织名称","类型","挂靠情况","大区","总GMV","旗下卫星GMV","总GMV目标","总GMV达成率","优选品GMV","优选品占比","全部分享官","活跃分享官数","分享官活跃率","活跃分享官人均GMV","协理人数量","新增激活分享官","新增激活分享官目标","协理人人均新增激活分享官数","协理人人均活跃分享官数","销量","客单价","优选品销量","优选品活跃分享官人均GMV","优选品客单价"];
 
 let sortCol = null, sortDir = -1;
 
