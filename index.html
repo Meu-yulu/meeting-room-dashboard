@@ -391,7 +391,7 @@ function cellText(c, v){
 function renderTable(f){
   const pctCols = new Set(['总GMV达成率','优选品占比','分享官活跃率']);
   let rows = f.all;
-  const sortField = Object.keys(FIELD_ALIAS).find(k=>FIELD_ALIAS[k]===(sortCol||''));
+  const sortField = sortCol; // 列名即字段名
   if(sortCol && sortField){
     rows = [...rows].sort((a,b)=>{
       const av=a[sortField], bv=b[sortField];
