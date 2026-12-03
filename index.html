@@ -114,7 +114,7 @@ tr:hover td { background:#f8fafc; }
 
 <div class="kpi-section-title">🌐 总平台指标 <span class="tag">含会客厅 + 非会客厅，每张卡下方分层展示：总平台 = 会客厅 + 非会客厅</span></div>
 <div id="kpisPlatform" class="kpis"></div>
-<div class="kpi-section-title">🏠 会客厅指标 <span class="tag">标准会客厅 + 卫星会客厅（不含非会客厅），随筛选联动</span></div>
+<div class="kpi-section-title">🏠 会客厅指标 <span class="tag">标准会客厅 + 未挂靠标准的卫星会客厅（去重口径），随筛选联动</span></div>
 <div id="kpis" class="kpis"></div>
 
 <div class="grid">
@@ -278,7 +278,12 @@ function renderPlatformKpis(){
   <div class="kpi purple"><div class="name">新增活跃分享官总数</div><div class="val">${fmt(+p['新增激活分享官']||0)}<small> 人</small></div>${layerHtml(hallNew+' 人', nonNew+' 人')}</div>`;
 }
 
+function dedupeHalls(arr){
+  // 统计口径：标准会客厅 + 未挂靠标准的卫星会客厅（挂靠情况为“无”）
+  return arr.filter(r=>r['类型']==='标准会客厅' || (r['类型']==='卫星会客厅' && (!r['挂靠情况'] || r['挂靠情况']==='无')));
+}
 function renderKpis(arr){
+  arr = dedupeHalls(arr);
   const ge100k = arr.filter(r=>(+r['总GMV']||0)>=100000).length;
   const satCount = arr.filter(r=>r['类型']==='卫星会客厅').length;
   const stdCount = arr.filter(r=>r['类型']==='标准会客厅').length;
