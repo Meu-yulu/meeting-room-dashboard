@@ -112,7 +112,10 @@ tr:hover td { background:#f8fafc; }
   <button class="btn" style="background:#3b82f6;border:none;" onclick="resetFilters()">重置筛选</button>
 </div>
 
-<div class="kpis" id="kpis"></div>
+<div class="kpi-section-title">🌐 总平台指标 <span class="tag">含会客厅 + 非会客厅，每张卡下方分层展示：会客厅层 = 总平台 − 非会客厅</span></div>
+<div id="kpisPlatform" class="kpis"></div>
+<div class="kpi-section-title">🏠 会客厅指标 <span class="tag">标准会客厅 + 卫星会客厅（不含非会客厅），随筛选联动</span></div>
+<div id="kpis" class="kpis"></div>
 
 <div class="grid">
   <div class="card"><h3>🏆 会客厅总GMV排名 <span id="rankSub"></span></h3><div class="chart" id="c1"></div></div>
