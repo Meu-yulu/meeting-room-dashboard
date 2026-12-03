@@ -363,9 +363,9 @@ function renderCharts(f){
 }
 
 // ===== 明细表：新表全字段 + 旗下卫星GMV，前4列冻结 =====
-const STICKY_COLS = ['排序','类型','组织名称','挂靠情况'];
-const STICKY_W = [52, 96, 190, 150];
-const TABLE_COLS = ["排序","类型","组织名称","挂靠情况","大区","总GMV","总GMV目标","总GMV达成率","优选品GMV","优选品占比","旗下卫星GMV","全部分享官","活跃分享官数","分享官活跃率","活跃分享官人均GMV","协理人数量","新增激活分享官","新增激活分享官目标","协理人人均新增激活分享官数","协理人人均活跃分享官数","销量","客单价","优选品销量","优选品活跃分享官人均GMV","优选品客单价"];
+const STICKY_COLS = ['组织名称','类型','挂靠情况'];
+const STICKY_W = [190, 96, 150];
+const TABLE_COLS = ["组织名称","类型","挂靠情况","大区","总GMV","总GMV目标","总GMV达成率","优选品GMV","优选品占比","旗下卫星GMV","全部分享官","活跃分享官数","分享官活跃率","活跃分享官人均GMV","协理人数量","新增激活分享官","新增激活分享官目标","协理人人均新增激活分享官数","协理人人均活跃分享官数","销量","客单价","优选品销量","优选品活跃分享官人均GMV","优选品客单价"];
 
 let sortCol = null, sortDir = -1;
 
@@ -402,14 +402,15 @@ function renderTable(f){
     if(!pctCols.has(c) && !['排序','类型','组织名称','挂靠情况','大区'].includes(c))
       maxMap[c] = Math.max(...f.all.map(r=>+r[c]||0), 0);
   });
-  let html = '<thead><tr><th style="left:0" class="sticky sticky-last">#</th>';
+  let html = '<thead><tr><th style="left:0;min-width:44px" class="sticky">#</th>';
   TABLE_COLS.forEach((c,i)=>{
     const active = sortCol===c;
     const arrow = active ? (sortDir===-1?'▼':'▲') : '⇅';
     if(STICKY_COLS.includes(c)){
-      let left = 46; for(let k=0;k<i;k++) left += STICKY_W[k]||0;
-      const cls = 'sticky' + (i===STICKY_COLS.length-1?' sticky-last':'');
-      html += '<th data-col="'+c+'" class="'+cls+(active?' sorted':'')+'" style="left:'+left+'px;min-width:'+(STICKY_W[i])+'px" title="点击排序">'+c+'<span class="arrow">'+arrow+'</span></th>';
+      const si = STICKY_COLS.indexOf(c);
+      let left = 46; for(let k=0;k<si;k++) left += STICKY_W[k]||0;
+      const cls = 'sticky' + (si===STICKY_COLS.length-1?' sticky-last':'');
+      html += '<th data-col="'+c+'" class="'+cls+(active?' sorted':'')+'" style="left:'+left+'px;min-width:'+(STICKY_W[si])+'px" title="点击排序">'+c+'<span class="arrow">'+arrow+'</span></th>';
     } else {
       html += '<th data-col="'+c+'" class="'+(active?'sorted':'')+'" title="点击排序">'+c+'<span class="arrow">'+arrow+'</span></th>';
     }
@@ -420,7 +421,7 @@ function renderTable(f){
     TABLE_COLS.forEach((c,ci)=>{
       const v = r[c];
       let text = cellText(c, v);
-      if(c==='旗下卫星GMV' && v==null) text = r['类型']==='标准会客厅' ? '0.00（无挂靠卫星）' : '-';
+      if(c==='旗下卫星GMV' && !(+v>0)) text = '-';
       if(c==='挂靠情况' && r['类型']==='标准会客厅') text = r['旗下卫星数'] ? '旗下 '+r['旗下卫星数']+' 家卫星' : '-';
       let bar='';
       if(maxMap[c] && maxMap[c]>0 && +v>0){
@@ -428,8 +429,9 @@ function renderTable(f){
         bar = '<div class="bg" style="width:'+w+'%"></div>';
       }
       if(STICKY_COLS.includes(c)){
-        let left = 46; for(let k=0;k<ci;k++) left += STICKY_W[k]||0;
-        const cls = 'sticky' + (ci===STICKY_COLS.length-1?' sticky-last':'');
+        const si = STICKY_COLS.indexOf(c);
+        let left = 46; for(let k=0;k<si;k++) left += STICKY_W[k]||0;
+        const cls = 'sticky' + (si===STICKY_COLS.length-1?' sticky-last':'');
         html += '<td class="'+cls+'" style="left:'+left+'px">'+text+'</td>';
       } else {
         html += '<td class="bar-cell">'+bar+'<span>'+text+'</span></td>';
