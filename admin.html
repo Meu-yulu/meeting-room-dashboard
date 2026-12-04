@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" type="image/png" href="favicon.png">
+<title>（管理员）会客厅业绩数据面板</title>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+* { margin:0; padding:0; box-sizing:border-box; font-family:"Microsoft YaHei","PingFang SC",sans-serif; }
+body { background:#f0f3f8; color:#333; padding:16px; }
+.header { background:linear-gradient(135deg,#1e3a8a,#3b82f6); color:#fff; border-radius:14px; padding:20px 24px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; }
+.header h1 { font-size:22px; }
+.header .sub { font-size:13px; opacity:.85; margin-top:4px; }
+.btn { background:rgba(255,255,255,.2); border:1px solid rgba(255,255,255,.5); color:#fff; padding:8px 18px; border-radius:8px; cursor:pointer; font-size:14px; }
+.btn:hover { background:rgba(255,255,255,.3); }
+#fileInput { display:none; }
+.filters { background:#fff; border-radius:12px; padding:14px 20px; margin:14px 0; display:flex; gap:16px; align-items:center; flex-wrap:wrap; box-shadow:0 1px 4px rgba(0,0,0,.05); }
+.filters label { font-size:13px; color:#666; }
+.filters select, .filters input { padding:7px 12px; border:1px solid #d7dee8; border-radius:8px; font-size:13px; outline:none; }
+.filters select:focus, .filters input:focus { border-color:#3b82f6; }
+.kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:14px; margin-bottom:14px; }
+.kpi { background:#fff; border-radius:12px; padding:18px 20px; box-shadow:0 1px 4px rgba(0,0,0,.05); position:relative; overflow:hidden; }
+.kpi::before { content:""; position:absolute; left:0; top:0; bottom:0; width:4px; }
+.kpi.blue::before{background:#3b82f6} .kpi.orange::before{background:#f59e0b} .kpi.green::before{background:#10b981} .kpi.purple::before{background:#8b5cf6} .kpi.red::before{background:#ef4444} .kpi.cyan::before{background:#06b6d4}
+.kpi .name { font-size:13px; color:#888; }
+.kpi .val { font-size:26px; font-weight:700; margin-top:6px; color:#1e293b; }
+.kpi .val small { font-size:13px; color:#94a3b8; font-weight:400; }
+.kpi .extra { font-size:12px; color:#94a3b8; margin-top:4px; line-height:1.7; }
+.grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+@media (max-width:1000px){ .grid{grid-template-columns:1fr;} }
+.card { background:#fff; border-radius:12px; padding:16px 18px; box-shadow:0 1px 4px rgba(0,0,0,.05); }
+.card h3 { font-size:15px; color:#1e293b; margin-bottom:10px; }
+.card h3 span { font-size:12px; color:#94a3b8; font-weight:400; margin-left:8px; }
+.chart { width:100%; height:420px; }
+@media (max-width:700px){ .chart { height:360px; } }
+.table-wrap { overflow:auto; max-height:520px; }
+table { width:100%; border-collapse:collapse; font-size:13px; }
+th { position:sticky; top:0; background:#1e3a8a; color:#fff; padding:9px 10px; text-align:right; white-space:nowrap; z-index:5; cursor:pointer; user-select:none; box-shadow:0 2px 4px rgba(0,0,0,.15); }
+th .arrow { display:inline-block; margin-left:4px; font-size:10px; opacity:.55; }
+th.sorted .arrow { opacity:1; color:#fbbf24; }
+th:hover { background:#274a9f; }
+th:nth-child(1),th:nth-child(2),td:nth-child(1),td:nth-child(2){text-align:left;}
+td { padding:8px 10px; border-bottom:1px solid #f1f5f9; text-align:right; white-space:nowrap; }
+tr:hover td { background:#f8fafc; }
+.bar-cell { position:relative; }
+.bar-cell .bg { position:absolute; right:0; top:3px; bottom:3px; background:#dbeafe; border-radius:4px; z-index:0; }
+.bar-cell span { position:relative; z-index:1; }
+.diag-summary { display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:10px; margin-bottom:12px; }
+.diag-summary .item { background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:10px 14px; font-size:13px; line-height:1.7; }
+.diag-summary .item b { color:#1e3a8a; }
+.diag-cols { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+@media (max-width:1000px){ .diag-cols{grid-template-columns:1fr;} }
+.diag-box { border-radius:10px; padding:12px 14px; font-size:13px; }
+.diag-box h4 { font-size:14px; margin-bottom:8px; }
+.diag-box.warn { background:#fff7ed; border:1px solid #fed7aa; }
+.diag-box.warn h4 { color:#c2410c; }
+.diag-box.good { background:#f0fdf4; border:1px solid #bbf7d0; }
+.diag-box.good h4 { color:#15803d; }
+.diag-box ul { list-style:none; max-height:260px; overflow:auto; }
+.diag-box li { padding:5px 0; border-bottom:1px dashed #e5e7eb; line-height:1.6; }
+.diag-box li:last-child { border-bottom:none; }
+.tag { display:inline-block; font-size:11px; padding:1px 7px; border-radius:8px; margin-left:6px; }
+.tag.w { background:#ffedd5; color:#c2410c; }
+.tag.g { background:#dcfce7; color:#15803d; }
+.diag-empty { color:#94a3b8; font-size:13px; padding:6px 0; }
+.footer { text-align:center; color:#94a3b8; font-size:12px; margin:16px 0 6px; }
+
+#timeProgressWrap { margin:14px 0 0; background:#fff; border-radius:14px; padding:14px 18px; box-shadow:0 1px 3px rgba(15,23,42,.06); }
+#timeProgressWrap .tp-title { font-size:13px; font-weight:bold; color:#1e3a8a; margin-bottom:8px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; }
+#timeProgressWrap .tp-title .sub { font-weight:normal; color:#64748b; font-size:12px; }
+#timeProgressBarOuter { height:14px; background:#e2e8f0; border-radius:7px; overflow:hidden; position:relative; }
+#timeProgressBarInner { height:100%; background:linear-gradient(90deg,#3b82f6,#60a5fa); border-radius:7px; transition:width .5s; }
+#timeGoalMarker { position:absolute; top:-3px; bottom:-3px; width:2px; background:#f59e0b; border-radius:1px; }
+.kpi-section-title { font-size:15px; font-weight:bold; color:#1e3a8a; margin:18px 0 8px; display:flex; align-items:center; gap:8px; }
+.kpi-section-title .tag { font-size:11px; font-weight:normal; color:#64748b; background:#e2e8f0; border-radius:10px; padding:2px 10px; }
+.kpi .layer { font-size:12px; color:#475569; margin-top:6px; line-height:1.8; }
+.kpi .layer b { color:#1e293b; }
+.kpi .layer .dot { display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:5px; }
+.dot.hall { background:#3b82f6; } .dot.nonhall { background:#f59e0b; }
+.table-wrap { overflow-x:auto; max-width:100%; }
+#detailTable { border-collapse:separate; border-spacing:0; }
+#detailTable th, #detailTable td { white-space:nowrap; }
+#detailTable td.sticky, #detailTable th.sticky { position:sticky; background:#fff; z-index:2; }
+#detailTable th.sticky { z-index:6; background:#1e3a8a; }
+#detailTable tr:hover td.sticky { background:#f0f7ff; }
+#detailTable th.sticky-last { box-shadow: 2px 0 0 #cbd5e1; }
+#detailTable td.sticky-last { box-shadow: 2px 0 0 #e2e8f0; }
+</style>
+<style>
+#adminPanel { background:#fff7ed; border:2px solid #f59e0b; }
+#adminPanel h3 { color:#9a3412; }
+#adminPanel .row { margin:8px 0; font-size:13px; color:#44403c; }
+#adminPanel input[type=password] { padding:8px 10px; border:1px solid #d6d3d1; border-radius:8px; width:340px; font-size:13px; }
+#adminPanel button { padding:8px 16px; border:none; border-radius:8px; cursor:pointer; font-size:13px; margin-left:8px; }
+#btnSaveToken { background:#a8a29e; color:#fff; }
+#btnDeploy { background:#f59e0b; color:#fff; font-weight:bold; }
+#btnDeploy:disabled { background:#d6d3d1; cursor:not-allowed; }
+#deployStatus { margin-left:10px; font-size:13px; }
+</style></head>
+<body>
+<div class="header">
+  <div>
+    <h1>📊 会客厅业绩数据面板</h1>
+    <div class="sub" id="dataInfo">当前数据：12.1 会客厅业绩（117 家）</div>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center;">
+    <span class="sub" id="importTip">每日更新：导入新的业绩 Excel 即可自动刷新全部指标</span>
+    <button class="btn" onclick="document.getElementById('fileInput').click()">📥 导入数据 Excel</button>
+    <input type="file" id="fileInput" accept=".xlsx,.xls">
+  </div>
+</div>
+
+<div class="filters">
+  <label>类型：<select id="fType"><option value="">全部</option><option>标准会客厅</option><option>卫星会客厅</option></select></label>
+  <label>大区：<select id="fZone"><option value="">全部大区</option></select></label>
+  <label>1V1陪跑：<select id="fCoach"><option value="">不筛选（全部116家）</option><option value="__ALL__">全部陪跑人员（20家）</option><option>小玉</option><option>嘉慧</option><option>俊华</option><option>雨露</option><option>星星</option><option>供应链</option><option>芳姐</option></select></label>
+  <label>会客厅：<input id="fName" type="text" placeholder="搜索会客厅名称（输入标准会客厅名称可联动旗下卫星）"></label>
+  <label>排序指标：<select id="fSort"><option value="rank">默认排序</option>
+    <option value="total">总GMV</option>
+    <option value="youxuan">优选品GMV</option>
+    <option value="ratio">优选品占比</option>
+    <option value="perCapita">活跃分享官人均GMV</option>
+    <option value="activeRate">分享官活跃率</option>
+    <option value="achieve">总GMV达成率</option>
+  </select></label>
+  <label>Top N：<select id="fTop"><option value="10">Top 10</option><option value="20">Top 20</option><option value="30">Top 30</option><option value="999">全部</option></select></label>
+  <button class="btn" style="background:#3b82f6;border:none;" onclick="resetFilters()">重置筛选</button>
+</div>
+
+<div id="timeProgressWrap"><div class="tp-title"><span>📅 时间进度</span><span class="sub" id="timeProgressText"></span></div><div id="timeProgressBarOuter"><div id="timeProgressBarInner"></div><div id="timeGoalMarker"></div></div></div>
+
+<div id="adminPanel" class="card">
+  <h3>🔧 管理员 · 数据部署</h3>
+  <div class="row">1️⃣ 点击上方「📥 导入数据 Excel」导入新表 → 面板各处会即时预览（仅本机可见）</div>
+  <div class="row">2️⃣ 核对面板数据无误后，点击「部署到线上」，所有人打开看板即为新数据（发布需约1-2分钟）</div>
+  <div class="row"><input id="ghToken" type="password" placeholder="GitHub Token（仅保存在您本机浏览器，不会上传到看板）"><button id="btnSaveToken">保存 Token</button><span id="tokenStatus"></span></div>
+  <div class="row"><button id="btnDeploy" disabled>🚀 部署到线上（更新所有人看到的数据）</button><span id="deployStatus"></span></div>
+</div>
+<div class="kpi-section-title">🌐 总平台指标 <span class="tag">含会客厅 + 非会客厅，每张卡下方分层展示：总平台 = 会客厅 + 非会客厅</span></div>
+<div id="kpisPlatform" class="kpis"></div>
+<div class="kpi-section-title">🏠 会客厅指标 <span class="tag">前3卡统计全部会客厅（标准+卫星）；其余指标为去重口径（标准+未挂靠卫星）</span></div>
+<div id="kpis" class="kpis"></div>
+
+<div class="grid">
+  <div class="card"><h3>🏆 会客厅总GMV排名 <span id="rankSub"></span></h3><div class="chart" id="c1"></div></div>
+  <div class="card"><h3>🍊 优选品GMV / 总GMV 占比 <span>按时间进度动态门槛</span></h3><div class="chart" id="c2"></div></div>
+  <div class="card"><h3>💰 活跃分享官人均GMV <span>仅展示活跃分享官≥10人的会客厅 · 橙色虚线为整体平均</span></h3><div class="chart" id="c3"></div></div>
+  <div class="card"><h3>🔥 分享官活跃率 <span>仅展示活跃分享官≥10人的会客厅</span></h3><div class="chart" id="c4"></div></div>
+</div>
+
+<div class="card" style="margin-top:14px;">
+  <h3>🟣 新增激活分享官总数排名 <span>各会客厅本期新增激活分享官数量 · 虚线为整体平均</span></h3>
+  <div class="chart" id="c5"></div>
+</div>
+
+<div class="card" style="margin-top:14px;">
+  <h3>🩺 会客厅数据诊断 <span>基于当前筛选范围自动分析 · 规则见文末说明</span></h3>
+  <div id="diagnose"></div>
+  <div style="margin-top:10px;font-size:12px;color:#94a3b8;line-height:1.8;">
+    诊断规则：<span style="color:#c2410c;font-weight:bold">⚠️预警</span> = 总GMV≤10000 ｜ 优选品GMV占比总GMV≤25% ｜ 协理人人均激活分享官排名后20（以上命中≥2项预警）；<span style="color:#15803d;font-weight:bold">✨亮点</span> = 总GMV≥100000 ｜ 优选品GMV占比总GMV≥50% ｜ 协理人人均激活分享官排名前20（以上命中≥2项亮点）
+  </div>
+</div>
+
+<div class="card" style="margin-top:14px;">
+  <h3>📋 会客厅业绩明细表 <span>支持点击表头排序，数据随筛选联动</span></h3>
+  <div class="table-wrap"><table id="detailTable"></table></div>
+</div>
+
+<div class="card" style="margin-top:14px;">
+  <details>
+    <summary style="cursor:pointer;font-size:15px;font-weight:bold;color:#1e3a8a;">📖 统计口径说明（点击展开/收起）</summary>
+    <div style="margin-top:10px;font-size:13px;color:#475569;line-height:2;">
+      <div style="font-weight:bold;color:#1e293b;">📌 数据口径</div>
+      <div>（1）目标为"0"，即该会客厅未填写会客厅目标，对应的达成率也会为0%。</div>
+      <div>（2）目前统计的新增激活分享官是指完成实名认证或产生一个订单的即算该分享官已激活。</div>
+      <div>（3）若总GMV达成率大于等于100%，则可能是该会客厅的总GMV目标填写有误。</div>
+      <div style="color:#94a3b8;margin-top:8px;">* 说明文字来自原始 Excel 表，如每日更新数据的口径有变，导入后请以最新表格说明为准。</div>
+    </div>
+  </details>
+</div>
+
+<div class="footer">会客厅业绩数据面板 · 每日导入最新 Excel 自动更新 · 全部计算在本地浏览器完成</div>
+
+<script src="data.js"></script>
+<script>
+// ===== 数据加载：优先线上 data.js（管理员部署更新），否则用内置数据 =====
+const BUILTIN_HDR = ["排序", "类型", "组织名称", "挂靠情况", "大区", "总GMV", "总GMV目标", "总GMV达成率", "优选品GMV", "优选品GMV/总GMV（占比）", "全部分享官", "活跃分享官数", "分享官活跃率", "协理人数量", "新增分享官", "新增激活分享官", "分享官激活率", "协理人人均新增激活分享官数", "协理人人均活跃分享官数", "活跃分享官人均GMV", "销量", "客单价", "优选品销量", "优选品活跃分享官人均GMV", "优选品客单价"];
+const BUILTIN_RAW = [[1.0, "标准会客厅", "成都香雅院子会客厅", null, "二区", 26336.6, 50000.0, 0.526732, 2346.8, 0.089108, 173.0, 12.0, 0.069364, 82.0, 0.0, 0.0, 0.0, 0.0, 0.146341, 2194.716667, 96.0, 274.339583, 11.0, 195.566667, 213.345455], [2.0, "标准会客厅", "西咸会客厅", null, "一区", 16606.38, 200000.0, 0.083032, 438.0, 0.026375, 428.0, 24.0, 0.056075, 63.0, 1.0, 1.0, 1.0, 0.015873, 0.380952, 691.9325, 86.0, 193.097442, 2.0, 18.25, 219.0], [3.0, "标准会客厅", "崇州城北会客厅", null, "四区", 16433.61, 100000.0, 0.164336, 8806.3, 0.535871, 290.0, 25.0, 0.086207, 37.0, 0.0, 0.0, 0.0, 0.0, 0.675676, 657.3444, 368.0, 44.656549, 41.0, 352.252, 214.787805], [4.0, "标准会客厅", "西安欧亚国际浐灞会客厅", null, "一区", 16167.3, 100000.0, 0.161673, 32.9, 0.002035, 228.0, 21.0, 0.092105, 56.0, 0.0, 0.0, 0.0, 0.0, 0.375, 769.871429, 136.0, 118.877206, 1.0, 1.566667, 32.9], [5.0, "标准会客厅", "重庆渝中区会客厅", null, "二区", 15587.01, 100000.0, 0.15587, 4017.0, 0.257715, 299.0, 23.0, 0.076923, 38.0, 3.0, 1.0, 0.333333, 0.026316, 0.605263, 677.696087, 76.0, 205.092237, 20.0, 174.652174, 200.85], [6.0, "标准会客厅", "贵阳会客厅", null, "六区", 12674.3, 100000.0, 0.126743, 5433.2, 0.428679, 183.0, 26.0, 0.142077, 46.0, 6.0, 5.0, 0.833333, 0.108696, 0.565217, 487.473077, 537.0, 23.602048, 45.0, 208.969231, 120.737778], [7.0, "标准会客厅", "厦门振业会客厅", null, "三区", 10994.5, 150000.0, 0.073297, 3816.4, 0.347119, 229.0, 16.0, 0.069869, 51.0, 2.0, 1.0, 0.5, 0.019608, 0.313725, 687.15625, 98.0, 112.188776, 24.0, 238.525, 159.016667], [8.0, "标准会客厅", "石家庄鹿泉会客厅", null, "一区", 10732.6, 100000.0, 0.107326, 299.0, 0.027859, 54.0, 6.0, 0.111111, 19.0, 0.0, 0.0, 0.0, 0.0, 0.315789, 1788.766667, 19.0, 564.873684, 1.0, 49.833333, 299.0], [9.0, "标准会客厅", "西安大明宫万达会客厅", null, "一区", 9566.49, 100000.0, 0.095665, 3494.1, 0.365244, 332.0, 9.0, 0.027108, 75.0, 0.0, 0.0, 0.0, 0.0, 0.12, 1062.943333, 64.0, 149.476406, 21.0, 388.233333, 166.385714], [10.0, "标准会客厅", "成都郫都区会客厅", null, "二区", 8574.37, 300000.0, 0.028581, 4775.2, 0.556916, 128.0, 42.0, 0.328125, 70.0, 5.0, 2.0, 0.4, 0.028571, 0.6, 204.151667, 140.0, 61.2455, 21.0, 113.695238, 227.390476], [11.0, "标准会客厅", "崇州智能大厦会客厅", null, "四区", 6496.0, 120000.0, 0.054133, 4116.2, 0.633651, 95.0, 9.0, 0.094737, 28.0, 0.0, 0.0, 0.0, 0.0, 0.321429, 721.777778, 167.0, 38.898204, 38.0, 457.355556, 108.321053], [12.0, "标准会客厅", "苏州昆山会客厅", null, "一区", 6284.5, 100000.0, 0.062845, 1039.0, 0.165327, 204.0, 10.0, 0.04902, 52.0, 2.0, 0.0, 0.0, 0.0, 0.192308, 628.45, 59.0, 106.516949, 5.0, 103.9, 207.8], [13.0, "标准会客厅", "清远会客厅", null, "六区", 4732.9, 100000.0, 0.047329, 491.2, 0.103784, 129.0, 12.0, 0.093023, 39.0, 0.0, 0.0, 0.0, 0.0, 0.307692, 394.408333, 41.0, 115.436585, 4.0, 40.933333, 122.8], [14.0, "标准会客厅", "广州番禺会客厅", null, "六区", 4462.4, 100000.0, 0.044624, 1344.6, 0.301318, 115.0, 14.0, 0.121739, 59.0, 1.0, 1.0, 1.0, 0.016949, 0.237288, 318.742857, 36.0, 123.955556, 7.0, 96.042857, 192.085714], [15.0, "标准会客厅", "昆明会客厅", null, "六区", 4183.6, 50000.0, 0.083672, 1364.0, 0.326035, 100.0, 12.0, 0.12, 56.0, 0.0, 0.0, 0.0, 0.0, 0.214286, 348.633333, 85.0, 49.218824, 14.0, 113.666667, 97.428571], [16.0, "标准会客厅", "贵港会客厅", null, "六区", 4153.4, 50000.0, 0.083068, 418.4, 0.100737, 152.0, 16.0, 0.105263, 51.0, 0.0, 0.0, 0.0, 0.0, 0.313725, 259.5875, 51.0, 81.439216, 2.0, 26.15, 209.2], [17.0, "标准会客厅", "昆明螺蛳湾会客厅", null, "一区", 4027.3, 100000.0, 0.040273, 0.0, 0.0, 55.0, 5.0, 0.090909, 13.0, 1.0, 1.0, 1.0, 0.076923, 0.384615, 805.46, 87.0, 46.290805, 0.0, null, null], [18.0, "标准会客厅", "玉林会客厅", null, "三区", 3296.2, 100000.0, 0.032962, 546.4, 0.165767, 218.0, 22.0, 0.100917, 55.0, 7.0, 7.0, 1.0, 0.127273, 0.4, 149.827273, 82.0, 40.197561, 3.0, 24.836364, 182.133333], [19.0, "标准会客厅", "杭州会客厅", null, "一区", 3151.1, 100000.0, 0.031511, 0.0, 0.0, 139.0, 7.0, 0.05036, 52.0, 1.0, 1.0, 1.0, 0.019231, 0.134615, 450.157143, 119.0, 26.479832, 0.0, null, null], [20.0, "标准会客厅", "郑州京莎广场会客厅", null, "二区", 3101.86, 100000.0, 0.031019, 795.4, 0.256427, 298.0, 19.0, 0.063758, 37.0, 1.0, 0.0, 0.0, 0.0, 0.513514, 163.255789, 54.0, 57.441852, 8.0, 41.863158, 99.425], [21.0, "标准会客厅", "重庆涪陵中天会客厅", null, "二区", 3089.2, 50000.0, 0.061784, 698.7, 0.226175, 81.0, 10.0, 0.123457, 35.0, 0.0, 0.0, 0.0, 0.0, 0.285714, 308.92, 85.0, 36.343529, 5.0, 69.87, 139.74], [22.0, "标准会客厅", "重庆两江新区红旗河沟会客厅", null, "二区", 2884.9, 100000.0, 0.028849, 1718.7, 0.595757, 297.0, 21.0, 0.070707, 92.0, 1.0, 1.0, 1.0, 0.01087, 0.228261, 137.37619, 53.0, 54.432075, 14.0, 81.842857, 122.764286], [23.0, "标准会客厅", "漯河柳江会客厅", null, "六区", 2856.2, 100000.0, 0.028562, 0.0, 0.0, 49.0, 7.0, 0.142857, 21.0, 0.0, 0.0, 0.0, 0.0, 0.333333, 408.028571, 13.0, 219.707692, 0.0, null, null], [24.0, "标准会客厅", "南通会客厅", null, "一区", 2794.75, 100000.0, 0.027948, 767.0, 0.274443, 67.0, 6.0, 0.089552, 17.0, 0.0, 0.0, 0.0, 0.0, 0.352941, 465.791667, 38.0, 73.546053, 3.0, 127.833333, 255.666667], [25.0, "标准会客厅", "成都城中会客厅", null, "四区", 2754.9, 100000.0, 0.027549, 864.0, 0.313623, 111.0, 9.0, 0.081081, 26.0, 0.0, 0.0, 0.0, 0.0, 0.346154, 306.1, 28.0, 98.389286, 4.0, 96.0, 216.0], [26.0, "标准会客厅", "南宁香奈儿会客厅", null, "六区", 2704.54, 0.0, 0.0, 862.8, 0.319019, 76.0, 9.0, 0.118421, 31.0, 0.0, 0.0, 0.0, 0.0, 0.290323, 300.504444, 55.0, 49.173455, 6.0, 95.866667, 143.8], [27.0, "标准会客厅", "深圳罗湖会客厅", null, "五区", 2480.9, 100000.0, 0.024809, 1334.0, 0.537708, 164.0, 16.0, 0.097561, 42.0, 1.0, 1.0, 1.0, 0.02381, 0.380952, 155.05625, 41.0, 60.509756, 6.0, 83.375, 222.333333], [28.0, "标准会客厅", "保定会客厅", null, "六区", 2270.1, 50000.0, 0.045402, 599.9, 0.264261, 221.0, 9.0, 0.040724, 55.0, 0.0, 0.0, 0.0, 0.0, 0.163636, 252.233333, 21.0, 108.1, 4.0, 66.655556, 149.975], [29.0, "卫星会客厅", "郑州惠济会客厅（卫星）", "西安欧亚国际浐灞会客厅", "一区", 2114.1, 20000.0, 0.105705, 0.0, 0.0, 40.0, 3.0, 0.075, 9.0, 0.0, 0.0, 0.0, 0.0, 0.333333, 704.7, 40.0, 52.8525, 0.0, null, null], [30.0, "标准会客厅", "江西赣州会客厅", null, "二区", 2103.8, 60000.0, 0.035063, 300.6, 0.142884, 342.0, 18.0, 0.052632, 113.0, 0.0, 0.0, 0.0, 0.0, 0.159292, 116.877778, 79.0, 26.63038, 5.0, 16.7, 60.12], [31.0, "标准会客厅", "韶关会客厅", null, "六区", 2028.8, 100000.0, 0.020288, 0.0, 0.0, 49.0, 4.0, 0.081633, 30.0, 0.0, 0.0, 0.0, 0.0, 0.133333, 507.2, 16.0, 126.8, 0.0, null, null], [32.0, "标准会客厅", "大连民主会客厅", null, "五区", 1921.96, 100000.0, 0.01922, 364.8, 0.189806, 92.0, 10.0, 0.108696, 23.0, 1.0, 1.0, 1.0, 0.043478, 0.434783, 192.196, 56.0, 34.320714, 4.0, 36.48, 91.2], [33.0, "卫星会客厅", "漯河舞阳会客厅（卫星）", "漯河柳江会客厅", "六区", 1886.3, 50000.0, 0.037726, 0.0, 0.0, 36.0, 4.0, 0.111111, 14.0, 0.0, 0.0, 0.0, 0.0, 0.285714, 471.575, 7.0, 269.471429, 0.0, null, null], [34.0, "标准会客厅", "郑州管城会客厅", null, "一区", 1559.94, 100000.0, 0.015599, 507.0, 0.325013, 250.0, 6.0, 0.024, 53.0, 0.0, 0.0, 0.0, 0.0, 0.113208, 259.99, 34.0, 45.880588, 4.0, 84.5, 126.75], [35.0, "标准会客厅", "北京朝阳会客厅", null, "五区", 1474.7, 100000.0, 0.014747, 297.0, 0.201397, 84.0, 5.0, 0.059524, 23.0, 0.0, 0.0, 0.0, 0.0, 0.217391, 294.94, 25.0, 58.988, 2.0, 59.4, 148.5], [36.0, "标准会客厅", "南宁兴宁会客厅", null, "六区", 1421.0, 50000.0, 0.02842, 119.4, 0.084025, 47.0, 3.0, 0.06383, 15.0, 0.0, 0.0, 0.0, 0.0, 0.2, 473.666667, 8.0, 177.625, 1.0, 39.8, 119.4], [37.0, "标准会客厅", "佛山容桂会客厅", null, "五区", 1335.6, 100000.0, 0.013356, 629.9, 0.471623, 190.0, 11.0, 0.057895, 36.0, 1.0, 0.0, 0.0, 0.0, 0.305556, 121.418182, 26.0, 51.369231, 7.0, 57.263636, 89.985714], [38.0, "卫星会客厅", "呼伦贝尔御景园会客厅（卫星）", "大连民主会客厅", "五区", 1334.56, 5000.0, 0.266912, 299.0, 0.224044, 40.0, 3.0, 0.075, 8.0, 1.0, 1.0, 1.0, 0.125, 0.375, 444.853333, 37.0, 36.069189, 1.0, 99.666667, 299.0], [39.0, "标准会客厅", "重庆九龙坡会客厅", null, "二区", 1329.18, 100000.0, 0.013292, 329.9, 0.248198, 160.0, 8.0, 0.05, 48.0, 1.0, 1.0, 1.0, 0.020833, 0.166667, 166.1475, 21.0, 63.294286, 3.0, 41.2375, 109.966667], [40.0, "标准会客厅", "厦门必利达大厦会客厅", null, "三区", 1191.6, 100000.0, 0.011916, 566.7, 0.475579, 211.0, 11.0, 0.052133, 42.0, 0.0, 0.0, 0.0, 0.0, 0.261905, 108.327273, 20.0, 59.58, 5.0, 51.518182, 113.34], [41.0, "标准会客厅", "安康汉滨会客厅", null, "二区", 1154.9, 0.0, 0.0, 368.0, 0.318642, 39.0, 1.0, 0.025641, 10.0, 0.0, 0.0, 0.0, 0.0, 0.1, 1154.9, 15.0, 76.993333, 2.0, 368.0, 184.0], [42.0, "标准会客厅", "西安雁塔会客厅", null, "一区", 1136.8, 100000.0, 0.011368, 199.0, 0.175053, 161.0, 7.0, 0.043478, 52.0, 0.0, 0.0, 0.0, 0.0, 0.134615, 162.4, 16.0, 71.05, 1.0, 28.428571, 199.0], [43.0, "标准会客厅", "安康会客厅", null, "一区", 1133.0, 70000.0, 0.016186, 0.0, 0.0, 131.0, 5.0, 0.038168, 60.0, 0.0, 0.0, 0.0, 0.0, 0.083333, 226.6, 5.0, 226.6, 0.0, null, null], [44.0, "标准会客厅", "曲靖丘北天成会客厅", null, "二区", 1076.4, 100000.0, 0.010764, 0.0, 0.0, 115.0, 2.0, 0.017391, 46.0, 0.0, 0.0, 0.0, 0.0, 0.043478, 538.2, 19.0, 56.652632, 0.0, null, null], [45.0, "标准会客厅", "南宁西乡塘会客厅", null, "六区", 897.9, 60000.0, 0.014965, 430.9, 0.479898, 118.0, 5.0, 0.042373, 74.0, 0.0, 0.0, 0.0, 0.0, 0.067568, 179.58, 13.0, 69.069231, 3.0, 86.18, 143.633333], [46.0, "标准会客厅", "洛阳洛龙区会客厅", null, "一区", 875.7, 80000.0, 0.010946, 0.0, 0.0, 53.0, 4.0, 0.075472, 29.0, 1.0, 1.0, 1.0, 0.034483, 0.137931, 218.925, 15.0, 58.38, 0.0, null, null], [47.0, "标准会客厅", "湖南道县会客厅", null, "六区", 867.0, 50000.0, 0.01734, 0.0, 0.0, 29.0, 1.0, 0.034483, 20.0, 0.0, 0.0, 0.0, 0.0, 0.05, 867.0, 1.0, 867.0, 0.0, null, null], [48.0, "标准会客厅", "濮阳南乐会客厅", null, "六区", 640.2, 100000.0, 0.006402, 0.0, 0.0, 102.0, 4.0, 0.039216, 27.0, 0.0, 0.0, 0.0, 0.0, 0.148148, 160.05, 16.0, 40.0125, 0.0, null, null], [49.0, "标准会客厅", "武汉武昌会客厅", null, "三区", 630.8, 100000.0, 0.006308, 0.0, 0.0, 93.0, 4.0, 0.043011, 25.0, 0.0, 0.0, 0.0, 0.0, 0.16, 157.7, 11.0, 57.345455, 0.0, null, null], [50.0, "标准会客厅", "西安朗臣大厦会客厅", null, "一区", 568.56, 100000.0, 0.005686, 32.9, 0.057865, 265.0, 8.0, 0.030189, 92.0, 0.0, 0.0, 0.0, 0.0, 0.086957, 71.07, 17.0, 33.444706, 1.0, 4.1125, 32.9], [51.0, "标准会客厅", "武汉洪山会客厅", null, "三区", 560.4, 30000.0, 0.01868, 0.0, 0.0, 105.0, 6.0, 0.057143, 34.0, 0.0, 0.0, 0.0, 0.0, 0.176471, 93.4, 14.0, 40.028571, 0.0, null, null], [52.0, "标准会客厅", "武汉亚贸会客厅", null, "三区", 502.8, 100000.0, 0.005028, 473.0, 0.940732, 38.0, 1.0, 0.026316, 8.0, 0.0, 0.0, 0.0, 0.0, 0.125, 502.8, 4.0, 125.7, 3.0, 473.0, 157.666667], [53.0, "卫星会客厅", "珠海高新会客厅（卫星）", "洛阳洛龙区会客厅", "一区", 455.3, 20000.0, 0.022765, 0.0, 0.0, 16.0, 2.0, 0.125, 9.0, 1.0, 1.0, 1.0, 0.111111, 0.222222, 227.65, 11.0, 41.390909, 0.0, null, null], [54.0, "标准会客厅", "大连铭烨", null, "五区", 454.3, 100000.0, 0.004543, 0.0, 0.0, 74.0, 6.0, 0.081081, 20.0, 0.0, 0.0, 0.0, 0.0, 0.3, 75.716667, 11.0, 41.3, 0.0, null, null], [55.0, "标准会客厅", "重庆垫江会客厅", null, "二区", 421.4, 50000.0, 0.008428, 176.5, 0.418842, 64.0, 5.0, 0.078125, 21.0, 0.0, 0.0, 0.0, 0.0, 0.238095, 84.28, 7.0, 60.2, 3.0, 35.3, 58.833333], [56.0, "卫星会客厅", "岜盆会客厅（卫星）", "贵港会客厅", "六区", 408.1, 10000.0, 0.04081, 299.0, 0.732664, 20.0, 3.0, 0.15, 11.0, 0.0, 0.0, 0.0, 0.0, 0.272727, 136.033333, 6.0, 68.016667, 1.0, 99.666667, 299.0], [57.0, "卫星会客厅", "南宁青秀会客厅（卫星）", "玉林会客厅", "三区", 376.68, 25000.0, 0.015067, 0.0, 0.0, 92.0, 12.0, 0.130435, 14.0, 7.0, 7.0, 1.0, 0.5, 0.857143, 31.39, 14.0, 26.905714, 0.0, null, null], [58.0, "标准会客厅", "永州会客厅", null, "六区", 374.1, 100000.0, 0.003741, 0.0, 0.0, 92.0, 4.0, 0.043478, 34.0, 0.0, 0.0, 0.0, 0.0, 0.117647, 93.525, 13.0, 28.776923, 0.0, null, null], [59.0, "卫星会客厅", "武汉新洲会客厅（卫星）", "武汉洪山会客厅", "三区", 349.6, 50000.0, 0.006992, 0.0, 0.0, 62.0, 4.0, 0.064516, 21.0, 0.0, 0.0, 0.0, 0.0, 0.190476, 87.4, 6.0, 58.266667, 0.0, null, null], [60.0, "标准会客厅", "湖南冷水滩会客厅", null, "六区", 342.9, 0.0, 0.0, 338.0, 0.98571, 29.0, 2.0, 0.068966, 21.0, 0.0, 0.0, 0.0, 0.0, 0.095238, 171.45, 3.0, 114.3, 2.0, 169.0, 169.0], [61.0, "标准会客厅", "邯郸邯山会客厅", null, "六区", 314.4, 100000.0, 0.003144, 169.0, 0.537532, 62.0, 3.0, 0.048387, 21.0, 2.0, 1.0, 0.5, 0.047619, 0.142857, 104.8, 7.0, 44.914286, 1.0, 56.333333, 169.0], [62.0, "标准会客厅", "重庆合川会客厅", null, "二区", 308.8, 100000.0, 0.003088, 0.0, 0.0, 260.0, 5.0, 0.019231, 80.0, 0.0, 0.0, 0.0, 0.0, 0.0625, 61.76, 5.0, 61.76, 0.0, null, null], [63.0, "卫星会客厅", "宜宾科创会客厅（卫星）", "成都香雅院子会客厅", "二区", 307.4, 8000.0, 0.038425, 199.0, 0.647365, 92.0, 3.0, 0.032609, 43.0, 0.0, 0.0, 0.0, 0.0, 0.069767, 102.466667, 5.0, 61.48, 1.0, 66.333333, 199.0], [64.0, "标准会客厅", "柳州地王会客厅", null, "三区", 297.9, 100000.0, 0.002979, 0.0, 0.0, 71.0, 4.0, 0.056338, 43.0, 0.0, 0.0, 0.0, 0.0, 0.093023, 74.475, 13.0, 22.915385, 0.0, null, null], [65.0, "卫星会客厅", "咸宁通山会客厅（卫星）", "无", "一区", 293.5, 20000.0, 0.014675, 0.0, 0.0, 66.0, 6.0, 0.090909, 25.0, 0.0, 0.0, 0.0, 0.0, 0.24, 48.916667, 7.0, 41.928571, 0.0, null, null], [66.0, "卫星会客厅", "广州南村会客厅（卫星）", "江西赣州会客厅", "二区", 283.5, 100000.0, 0.002835, 0.0, 0.0, 119.0, 3.0, 0.02521, 49.0, 0.0, 0.0, 0.0, 0.0, 0.061224, 94.5, 17.0, 16.676471, 0.0, null, null], [67.0, "卫星会客厅", "西安市长安会客厅（卫星）", "西安朗臣大厦会客厅", "一区", 282.6, 20000.0, 0.01413, 32.9, 0.116419, 22.0, 1.0, 0.045455, 7.0, 0.0, 0.0, 0.0, 0.0, 0.142857, 282.6, 7.0, 40.371429, 1.0, 32.9, 32.9], [68.0, "标准会客厅", "西安易和蓝钻会客厅", null, "一区", 266.9, 0.0, 0.0, 0.0, 0.0, 69.0, 2.0, 0.028986, 18.0, 0.0, 0.0, 0.0, 0.0, 0.111111, 133.45, 10.0, 26.69, 0.0, null, null], [69.0, "标准会客厅", "南阳三顾缘会客厅", null, "一区", 263.8, 100000.0, 0.002638, 32.9, 0.124716, 122.0, 3.0, 0.02459, 25.0, 0.0, 0.0, 0.0, 0.0, 0.12, 87.933333, 9.0, 29.311111, 1.0, 10.966667, 32.9], [70.0, "标准会客厅", "崇州崇阳会客厅", null, "四区", 252.9, 120000.0, 0.002107, 0.0, 0.0, 143.0, 5.0, 0.034965, 36.0, 1.0, 1.0, 1.0, 0.027778, 0.138889, 50.58, 10.0, 25.29, 0.0, null, null], [71.0, "标准会客厅", "重庆江津会客厅", null, "六区", 245.5, 100000.0, 0.002455, 119.4, 0.486354, 234.0, 3.0, 0.012821, 62.0, 0.0, 0.0, 0.0, 0.0, 0.048387, 81.833333, 5.0, 49.1, 1.0, 39.8, 119.4], [72.0, "标准会客厅", "东莞会客厅", null, "六区", 241.6, 100000.0, 0.002416, 0.0, 0.0, 80.0, 2.0, 0.025, 10.0, 1.0, 1.0, 1.0, 0.1, 0.2, 120.8, 4.0, 60.4, 0.0, null, null], [73.0, "卫星会客厅", "南康会客厅（卫星）", "深圳罗湖会客厅", "五区", 232.7, 0.0, 0.0, 0.0, 0.0, 12.0, 1.0, 0.083333, 4.0, 0.0, 0.0, 0.0, 0.0, 0.25, 232.7, 5.0, 46.54, 0.0, null, null], [74.0, "卫星会客厅", "太原迎泽会客厅（卫星）", "西安大明宫万达会客厅", "一区", 177.5, 50000.0, 0.00355, 0.0, 0.0, 47.0, 2.0, 0.042553, 22.0, 0.0, 0.0, 0.0, 0.0, 0.090909, 88.75, 6.0, 29.583333, 0.0, null, null], [75.0, "标准会客厅", "大连甘井子会客厅", null, "五区", 156.5, 100000.0, 0.001565, 32.9, 0.210224, 25.0, 6.0, 0.24, 5.0, 0.0, 0.0, 0.0, 0.0, 1.2, 26.083333, 7.0, 22.357143, 1.0, 5.483333, 32.9], [76.0, "卫星会客厅", "泸州会客厅（卫星）", "西咸会客厅", "一区", 123.8, 50000.0, 0.002476, 0.0, 0.0, 58.0, 2.0, 0.034483, 15.0, 0.0, 0.0, 0.0, 0.0, 0.133333, 61.9, 5.0, 24.76, 0.0, null, null], [77.0, "标准会客厅", "济源中科会客厅", null, "一区", 121.5, 100000.0, 0.001215, 0.0, 0.0, 36.0, 2.0, 0.055556, 21.0, 0.0, 0.0, 0.0, 0.0, 0.095238, 60.75, 3.0, 40.5, 0.0, null, null], [78.0, "标准会客厅", "重庆涪陵五登会客厅", null, "二区", 104.7, 30000.0, 0.00349, 32.9, 0.314231, 24.0, 3.0, 0.125, 7.0, 0.0, 0.0, 0.0, 0.0, 0.428571, 34.9, 3.0, 34.9, 1.0, 10.966667, 32.9], [79.0, "标准会客厅", "成都城市会客厅", null, "四区", 94.5, 100000.0, 0.000945, 0.0, 0.0, 79.0, 2.0, 0.025316, 17.0, 0.0, 0.0, 0.0, 0.0, 0.117647, 47.25, 6.0, 15.75, 0.0, null, null], [80.0, "卫星会客厅", "苏州昆山巴城会客厅（卫星）", "苏州昆山会客厅", "一区", 75.8, 30000.0, 0.002527, 0.0, 0.0, 50.0, 3.0, 0.06, 19.0, 0.0, 0.0, 0.0, 0.0, 0.157895, 25.266667, 3.0, 25.266667, 0.0, null, null], [81.0, "标准会客厅", "舞阳姜店会客厅", null, "六区", 63.8, 50000.0, 0.001276, 0.0, 0.0, 8.0, 1.0, 0.125, 5.0, 0.0, 0.0, 0.0, 0.0, 0.2, 63.8, 2.0, 31.9, 0.0, null, null], [82.0, "标准会客厅", "西安旺座曲江会客厅", null, "一区", 58.9, 100000.0, 0.000589, 0.0, 0.0, 40.0, 1.0, 0.025, 24.0, 0.0, 0.0, 0.0, 0.0, 0.041667, 58.9, 2.0, 29.45, 0.0, null, null], [83.0, "标准会客厅", "重庆涪陵会客厅", null, "二区", 55.6, 100000.0, 0.000556, 0.0, 0.0, 69.0, 1.0, 0.014493, 32.0, 0.0, 0.0, 0.0, 0.0, 0.03125, 55.6, 4.0, 13.9, 0.0, null, null], [84.0, "标准会客厅", "曲靖麟瑞会客厅", null, "二区", 52.0, 50000.0, 0.00104, 0.0, 0.0, 84.0, 1.0, 0.011905, 42.0, 1.0, 1.0, 1.0, 0.02381, 0.02381, 52.0, 3.0, 17.333333, 0.0, null, null], [85.0, "卫星会客厅", "南宁里建东盟会客厅（卫星）", "南宁市江南香格里拉会客厅", "六区", 43.8, 50000.0, 0.000876, 0.0, 0.0, 7.0, 2.0, 0.285714, 6.0, 2.0, 2.0, 1.0, 0.333333, 0.333333, 21.9, 2.0, 21.9, 0.0, null, null], [86.0, "标准会客厅", "南宁市江南香格里拉会客厅", null, "六区", 43.8, 0.0, 0.0, 0.0, 0.0, 28.0, 2.0, 0.071429, 17.0, 2.0, 2.0, 1.0, 0.117647, 0.117647, 21.9, 2.0, 21.9, 0.0, null, null], [87.0, "卫星会客厅", "十堰茅箭会客厅（卫星）", "安康会客厅", "一区", 41.6, 40000.0, 0.00104, 0.0, 0.0, 45.0, 1.0, 0.022222, 11.0, 0.0, 0.0, 0.0, 0.0, 0.090909, 41.6, 1.0, 41.6, 0.0, null, null], [88.0, "标准会客厅", "河池市环江会客厅", null, "三区", 39.0, 80000.0, 0.000487, 0.0, 0.0, 28.0, 1.0, 0.035714, 17.0, 0.0, 0.0, 0.0, 0.0, 0.058824, 39.0, 1.0, 39.0, 0.0, null, null], [89.0, "卫星会客厅", "广州白云会客厅（卫星）", "重庆江津会客厅", "六区", 33.6, 50000.0, 0.000672, 0.0, 0.0, 31.0, 1.0, 0.032258, 8.0, 0.0, 0.0, 0.0, 0.0, 0.125, 33.6, 1.0, 33.6, 0.0, null, null], [90.0, "卫星会客厅", "石家庄桥西区世纪公馆（卫星）", "石家庄鹿泉会客厅", "一区", 29.9, 20000.0, 0.001495, 0.0, 0.0, 3.0, 1.0, 0.333333, 3.0, 0.0, 0.0, 0.0, 0.0, 0.333333, 29.9, 1.0, 29.9, 0.0, null, null], [91.0, "卫星会客厅", "太原市杏花岭区会客厅（卫星）", "西安大明宫万达会客厅", "一区", 29.9, 50000.0, 0.000598, 0.0, 0.0, 29.0, 1.0, 0.034483, 11.0, 0.0, 0.0, 0.0, 0.0, 0.090909, 29.9, 1.0, 29.9, 0.0, null, null], [92.0, "卫星会客厅", "柳州城中卫星会客厅（卫星）", "柳州地王会客厅", "三区", 28.6, 100000.0, 0.000286, 0.0, 0.0, 13.0, 1.0, 0.076923, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 28.6, 2.0, 14.3, 0.0, null, null], [93.0, "卫星会客厅", "龙岩上杭会客厅（卫星）", "厦门振业会客厅", "三区", 23.8, 2000.0, 0.0119, 0.0, 0.0, 17.0, 1.0, 0.058824, 2.0, 0.0, 0.0, 0.0, 0.0, 0.5, 23.8, 1.0, 23.8, 0.0, null, null], [94.0, "卫星会客厅", "庄河会客厅（卫星）", "大连民主会客厅", "五区", 23.5, 100000.0, 0.000235, 0.0, 0.0, 4.0, 1.0, 0.25, 5.0, 0.0, 0.0, 0.0, 0.0, 0.2, 23.5, 1.0, 23.5, 0.0, null, null], [95.0, "标准会客厅", "石家庄新华会客厅", null, "一区", 16.9, 40000.0, 0.000423, 0.0, 0.0, 67.0, 1.0, 0.014925, 32.0, 0.0, 0.0, 0.0, 0.0, 0.03125, 16.9, 1.0, 16.9, 0.0, null, null], [96.0, "卫星会客厅", "上林文明路会客厅（卫星）", "南宁西乡塘会客厅", "六区", 9.9, 50000.0, 0.000198, 0.0, 0.0, 18.0, 1.0, 0.055556, 8.0, 0.0, 0.0, 0.0, 0.0, 0.125, 9.9, 1.0, 9.9, 0.0, null, null], [97.0, "标准会客厅", "江门鹤山会客厅", null, "六区", 0.0, 30000.0, 0.0, 0.0, 0.0, 12.0, 0.0, 0.0, 7.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, null, null], [98.0, "标准会客厅", "云南昆明星都国际会客厅", null, "二区", 0.0, 0.0, 0.0, 0.0, 0.0, 39.0, 0.0, 0.0, 21.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, null, null], [99.0, "标准会客厅", "郑州锦绣山河会客厅", null, "一区", 0.0, 143000.0, 0.0, 0.0, 0.0, 38.0, 0.0, 0.0, 16.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, null, null], [100.0, "标准会客厅", "大连时代广场会客厅", null, "五区", 0.0, 5000.0, 0.0, 0.0, 0.0, 9.0, 0.0, 0.0, 7.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, null, null], [101.0, "标准会客厅", "云南丘北新城会客厅", null, "二区", 0.0, 30000.0, 0.0, 0.0, 0.0, 43.0, 0.0, 0.0, 16.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, null, null], [102.0, "标准会客厅", "南宁中健科技园会客厅", null, "六区", 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, null, null], [103.0, "标准会客厅", "北京大兴会客厅", null, "五区", 0.0, 100000.0, 0.0, 0.0, 0.0, 34.0, 0.0, 0.0, 18.0, 2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, null, null], [104.0, "卫星会客厅", "邵阳隆回会客厅（卫星）", "杭州会客厅", "一区", 0.0, 20000.0, 0.0, 0.0, 0.0, 75.0, 0.0, 0.0, 20.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, null, null], [105.0, "卫星会客厅", "驻马店会客厅（卫星）", "郑州管城会客厅", "一区", 0.0, 20000.0, 0.0, 0.0, 0.0, 90.0, 0.0, 0.0, 24.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, null, null], [106.0, "卫星会客厅", "厦门集美会客厅（卫星）", "厦门振业会客厅", "三区", 0.0, 15000.0, 0.0, 0.0, 0.0, 5.0, 0.0, 0.0, 5.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, null, null], [107.0, "卫星会客厅", "厦门海沧会客厅（卫星）", "厦门振业会客厅", "三区", 0.0, 10000.0, 0.0, 0.0, 0.0, 39.0, 0.0, 0.0, 7.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, null, null], [108.0, "卫星会客厅", "淄博张店会客厅（卫星）", "重庆江津会客厅", "六区", 0.0, 20000.0, 0.0, 0.0, 0.0, 34.0, 0.0, 0.0, 8.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, null, null], [109.0, "卫星会客厅", "遵义新蒲新区会客厅（卫星）", "成都城市会客厅", "四区", 0.0, 10000.0, 0.0, 0.0, 0.0, 5.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, null, null], [110.0, "卫星会客厅", "如皋如城会客厅（卫星）", "石家庄新华会客厅", "一区", 0.0, 10000.0, 0.0, 0.0, 0.0, 24.0, 0.0, 0.0, 17.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, null, null], [111.0, "卫星会客厅", "西安莲湖区会客厅（卫星）", "西安大明宫万达会客厅", "一区", 0.0, 50000.0, 0.0, 0.0, 0.0, 59.0, 0.0, 0.0, 9.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, null, null], [112.0, "卫星会客厅", "山东济南历下卫星会客（卫星）", "重庆渝中区会客厅", "二区", 0.0, 30000.0, 0.0, 0.0, 0.0, 6.0, 0.0, 0.0, 3.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, null, null], [113.0, "卫星会客厅", "湖州卫星会客厅（卫星）", "保定会客厅", "六区", 0.0, 50000.0, 0.0, 0.0, 0.0, 3.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, null, null], [114.0, "卫星会客厅", "上林会客厅（卫星）", "南宁西乡塘会客厅", "六区", 0.0, 20000.0, 0.0, 0.0, 0.0, 19.0, 0.0, 0.0, 20.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, null, null], [115.0, "卫星会客厅", "郑州文化大厦会客厅（卫星）", "郑州京莎广场会客厅", "二区", 0.0, 25000.0, 0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, null, null], [116.0, "卫星会客厅", "通州汇远会客厅（卫星）", "南宁兴宁会客厅", "六区", 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, null, null], [117.0, "卫星会客厅", "梧州会客厅（卫星）", "玉林会客厅", "三区", 0.0, 0.0, 0.0, 0.0, 0.0, 12.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, null, null], ["-", "会客厅", "-", "-", "-", 238694.15, 6568000.0, 0.036342, 55939.9, 0.234358, 9619.0, 612.0, 0.063624, 2879.0, 45.0, 31.0, 0.688889, 0.010768, 0.212574, 390.023121, 3304.0, 72.243992, 361.0, null, null], ["-", "总平台", "-", "-", "-", 265617.32, "-", "-", 60011.4, 0.225932, 23045.0, 828.0, 0.03593, 11231.0, 106.0, 73.0, 0.688679, 0.0065, 0.073725, 320.793865, 3879.0, 68.475721, 391.0, null, null]];
+const HDR = window.DASHBOARD_HDR || BUILTIN_HDR;
+const RAW = window.DASHBOARD_RAW || BUILTIN_RAW;
+
+const COACH_MAP = {
+  '小玉': ['郑州京莎广场会客厅','西安雁塔会客厅'],
+  '嘉慧': ['崇州城北会客厅','重庆渝中区会客厅'],
+  '俊华': ['贵阳会客厅','西安大明宫万达会客厅'],
+  '雨露': ['西咸会客厅','重庆两江新区红旗河沟会客厅','成都城中会客厅'],
+  '星星': ['厦门振业会客厅','玉林会客厅'],
+  '供应链': ['西安欧亚国际浐灞会客厅','郑州管城会客厅'],
+  '芳姐': ['深圳罗湖会客厅','成都香雅院子会客厅','苏州昆山会客厅','杭州会客厅','江西赣州会客厅','贵港会客厅','南宁兴宁会客厅']
+};
+
+const FIELD_ALIAS = {
+  '排序':'rank','类型':'type','组织名称':'name','挂靠情况':'attach','大区':'zone',
+  '总GMV':'total','总GMV目标':'goal','总GMV达成率':'ach','优选品GMV':'yx','优选品占比':'yxr',
+  '全部分享官':'allO','活跃分享官数':'actO','分享官活跃率':'rate','协理人数量':'assistCnt',
+  '新增分享官':'newOfficer','新增激活分享官':'newO','分享官激活率':'newRate','协理人人均新增激活分享官数':'assistNew',
+  '协理人人均活跃分享官数':'assistAct','活跃分享官人均GMV':'perGMV','销量':'sales','客单价':'price',
+  '优选品销量':'yxSales','优选品活跃分享官人均GMV':'yxPerGMV','优选品客单价':'yxPrice'
+};
+const ALIAS_FIELD = Object.fromEntries(Object.entries(FIELD_ALIAS).map(([k,v])=>[v,k]));
+
+function toRec(row){
+  const o = {};
+  HDR.forEach((k,i)=> o[k] = row[i]);
+  if(o['优选品占比']===undefined) o['优选品占比'] = o['优选品GMV/总GMV（占比）'];
+  return o;
+}
+
+let records = RAW.filter(r => r[1]).map(toRec);
+
+// ===== 计算派生字段：标准会客厅旗下卫星GMV =====
+function buildDerived(recs){
+  const sat = {};
+  recs.forEach(r=>{
+    if(r['类型']==='卫星会客厅' && r['挂靠情况'] && r['挂靠情况']!=='无'){
+      const k = r['挂靠情况'];
+      sat[k] = sat[k] || {gmv:0, cnt:0};
+      sat[k].gmv += (+r['总GMV']||0);
+      sat[k].cnt += 1;
+    }
+  });
+  recs.forEach(r=>{
+    if(r['类型']==='标准会客厅' && sat[r['组织名称']]){
+      r['旗下卫星GMV'] = +sat[r['组织名称']].gmv.toFixed(2);
+      r['旗下卫星数'] = sat[r['组织名称']].cnt;
+    } else { r['旗下卫星GMV'] = null; r['旗下卫星数'] = 0; }
+  });
+}
+buildDerived(records);
+
+const isHall = r => r['类型']==='标准会客厅' || r['类型']==='卫星会客厅';
+const allHalls = () => records.filter(isHall);
+const platformRow = records.find(r=>r['类型']==='总平台') || {};
+const hallRow = records.find(r=>r['类型']==='会客厅') || {}; // 会客厅汇总行（去重后）
+const nonHallRow = {}; // 非会客厅 = 总平台 − 会客厅（推算）
+
+const charts = {};
+function getChart(id){
+  if(!charts[id]) charts[id] = echarts.init(document.getElementById(id));
+  return charts[id];
+}
+window.addEventListener('resize', () => Object.values(charts).forEach(c => c.resize()));
+
+const fmt = n => n==null||isNaN(n) ? '-' : Number(n).toLocaleString('zh-CN',{maximumFractionDigits:2});
+const fmt2 = n => Number(n).toLocaleString('zh-CN',{minimumFractionDigits:2,maximumFractionDigits:2});
+const pct = n => n==null||isNaN(n) ? '-' : (n*100).toFixed(2)+'%';
+
+function filtered(){
+  const zone = document.getElementById('fZone').value;
+  const kw = document.getElementById('fName').value.trim();
+  const type = document.getElementById('fType').value;
+  const coach = document.getElementById('fCoach').value;
+  let coachSet = null;
+  if(coach === '__ALL__'){
+    coachSet = [...new Set(Object.values(COACH_MAP).flat())];
+  } else if(coach){
+    coachSet = COACH_MAP[coach]||[];
+  }
+  let arr = allHalls().filter(r =>
+    (!zone || r['大区']===zone) &&
+    (!coachSet || coachSet.includes(r['组织名称'])) &&
+    (!type || r['类型']===type)
+  );
+  // 搜索标准会客厅名称时，联动展示其挂靠的卫星会客厅
+  if(kw){
+    const stdNames = new Set(arr.filter(r=>r['类型']==='标准会客厅'&&r['组织名称'].includes(kw)).map(r=>r['组织名称']));
+    arr = arr.filter(r => r['组织名称'].includes(kw) || stdNames.has(r['挂靠情况']));
+  }
+  const sortKey = document.getElementById('fSort').value;
+  if(sortKey !== 'rank'){
+    const keyMap = {total:'总GMV', youxuan:'优选品GMV', ratio:'优选品占比', perCapita:'活跃分享官人均GMV', activeRate:'分享官活跃率', achieve:'总GMV达成率'};
+    arr.sort((a,b) => (b[keyMap[sortKey]]||0) - (a[keyMap[sortKey]]||0));
+  }
+  const top = +document.getElementById('fTop').value;
+  return {all: arr, top: arr.slice(0, top)};
+}
+
+// ===== 总平台指标卡：每张卡下方分会客厅/非会客厅两层 =====
+function layerHtml(hallVal, nonVal){
+  return '<div class="layer">'
+    + '<span class="dot hall"></span>会客厅：<b>' + hallVal + '</b><br>'
+    + '<span class="dot nonhall"></span>非会客厅：<b>' + nonVal + '</b></div>';
+}
+function renderPlatformKpis(){
+  const p = platformRow, h = hallRow;
+  // 会客厅层取表中「会客厅」汇总行；非会客厅 = 总平台 − 会客厅
+  const hallOf = key => (+h[key]||0);
+  const nonOf = key => (+p[key]||0) - (+h[key]||0);
+  const hallTotal = fmt2(hallOf('总GMV')), nonTotal = fmt2(nonOf('总GMV'));
+  const hallYx = fmt2(hallOf('优选品GMV')), nonYx = fmt2(nonOf('优选品GMV'));
+  const hallAct = fmt(hallOf('活跃分享官数')), nonAct = fmt(nonOf('活跃分享官数'));
+  const hallNew = fmt(hallOf('新增激活分享官')), nonNew = fmt(nonOf('新增激活分享官'));
+  document.getElementById('kpisPlatform').innerHTML = `
+  <div class="kpi blue"><div class="name">总平台 GMV</div><div class="val">¥${fmt2(+p['总GMV']||0)}</div>${layerHtml('¥'+hallTotal, '¥'+nonTotal)}</div>
+  <div class="kpi orange"><div class="name">总平台优选品 GMV</div><div class="val">¥${fmt2(+p['优选品GMV']||0)}</div>${layerHtml('¥'+hallYx, '¥'+nonYx)}</div>
+  <div class="kpi green"><div class="name">活跃分享官总数</div><div class="val">${fmt(+p['活跃分享官数']||0)}<small> 人</small></div>${layerHtml(hallAct+' 人', nonAct+' 人')}</div>
+  <div class="kpi purple"><div class="name">新增活跃分享官总数</div><div class="val">${fmt(+p['新增激活分享官']||0)}<small> 人</small></div>${layerHtml(hallNew+' 人', nonNew+' 人')}</div>`;
+}
+
+function dedupeHalls(arr){
+  // 统计口径：标准会客厅 + 未挂靠标准的卫星会客厅（挂靠情况为“无”）
+  return arr.filter(r=>r['类型']==='标准会客厅' || (r['类型']==='卫星会客厅' && (!r['挂靠情况'] || r['挂靠情况']==='无')));
+}
+function renderKpis(arrAll){
+  const arr = dedupeHalls(arrAll);
+  // 前3个指标卡：统计全部会客厅（所有标准+所有卫星）
+  const ge100k = arrAll.filter(r=>(+r['总GMV']||0)>=100000).length;
+  const satCount = arrAll.filter(r=>r['类型']==='卫星会客厅').length;
+  const stdCount = arrAll.filter(r=>r['类型']==='标准会客厅').length;
+  const le10k = arrAll.filter(r=>(+r['总GMV']||0)<=10000).length;
+  const allCnt = arrAll.length;
+  const total = arr.reduce((s,r)=>s+(+r['总GMV']||0),0);
+  const yx = arr.reduce((s,r)=>s+(+r['优选品GMV']||0),0);
+  const allOff = arr.reduce((s,r)=>s+(+r['全部分享官']||0),0);
+  const actOff = arr.reduce((s,r)=>s+(+r['活跃分享官数']||0),0);
+  const sales = arr.reduce((s,r)=>s+(+r['销量']||0),0);
+  const newOff = arr.reduce((s,r)=>s+(+r['新增激活分享官']||0),0);
+  const newOfficerSum = arr.reduce((s,r)=>s+(+r['新增分享官']||0),0);
+  const goal = 2000000; // 会客厅总GMV目标固定为200万
+  const html = `
+  <div class="kpi cyan"><div class="name">会客厅数量</div><div class="val">${allCnt}<small> 家</small></div><div class="extra">标准会客厅：${stdCount} 家<br>卫星会客厅：${satCount} 家</div></div>
+  <div class="kpi green"><div class="name">总GMV≥10万 会客厅</div><div class="val">${ge100k}<small> 家</small></div><div class="extra">占当前范围 ${allCnt?pct(ge100k/allCnt):'-'}</div></div>
+  <div class="kpi orange"><div class="name">总GMV≤1万 会客厅</div><div class="val">${le10k}<small> 家</small></div><div class="extra">占当前范围 ${allCnt?pct(le10k/allCnt):'-'}</div></div>
+  <div class="kpi blue"><div class="name">总GMV（元）</div><div class="val">¥${fmt2(total)}</div><div class="extra">目标 ¥${fmt2(goal)}<br>达成 ${goal?pct(total/goal):'-'}</div></div>
+  <div class="kpi orange"><div class="name">优选品GMV / 总GMV 占比</div><div class="val">${total?pct(yx/total):'-'}</div><div class="extra">优选品GMV ¥${fmt2(yx)}</div></div>
+  <div class="kpi green"><div class="name">分享官活跃率</div><div class="val">${allOff?pct(actOff/allOff):'-'}</div><div class="extra">活跃 ${actOff} / 全部 ${allOff} 人</div></div>
+  <div class="kpi purple"><div class="name">新增激活分享官总数</div><div class="val">${fmt(newOff)}<small> 人</small></div><div class="extra">${newOfficerSum?'占全部新增分享官 '+pct(newOff/newOfficerSum):'本期新激活之和'}</div></div>
+  <div class="kpi red"><div class="name">总销量</div><div class="val">${fmt(sales)}<small> 件</small></div><div class="extra">客单价 ¥${sales?fmt((total/sales).toFixed(2)):'-'}</div></div>`;
+  document.getElementById('kpis').innerHTML = html;
+}
+
+function barOption(names, values, color, avgLine, fmtFn, nameW, avgFmt, extraLabels){
+  const isMobile = window.innerWidth <= 700;
+  return {
+    grid:{left:8,right:extraLabels?(isMobile?92:130):(isMobile?52:60),top:isMobile?36:40,bottom:10,containLabel:true},
+    tooltip:{trigger:'axis',axisPointer:{type:'shadow'},valueFormatter:v=>fmtFn(v)},
+    xAxis:{type:'value',
+      axisLabel:isMobile?{show:false}:{formatter:v=>fmtFn(v)},
+      max: v => (avgLine!=null ? Math.max(v.max, avgLine*1.06) : v.max),
+      splitLine:{lineStyle:{color:'#f1f5f9'}}},
+    yAxis:{type:'category',data:names,axisLabel:{width:isMobile?86:(nameW||110),overflow:'truncate',fontSize:isMobile?11:12},inverse:true},
+    series:[{
+      type:'bar',data:values,barMaxWidth:isMobile?14:18,
+      itemStyle:{color:color,borderRadius:[0,6,6,0]},
+      label:{show:true,position:'right',formatter:p=>fmtFn(p.value)+(extraLabels&&extraLabels[p.dataIndex]?'\n'+extraLabels[p.dataIndex]:''),fontSize:isMobile?10:11,color:'#475569',lineHeight:14},
+      ...(avgLine!=null?{markLine:{silent:true,symbol:'none',lineStyle:{color:'#f59e0b',type:'dashed'},label:{position:'start',distance:2,rotate:0,formatter:'平均 '+(avgFmt||fmtFn)(avgLine),fontSize:isMobile?10:11,color:'#f59e0b'},data:[{xAxis:avgLine}]}}:{})
+    }]
+  };
+}
+
+// 时间进度门槛：优选品GMV 门槛 = 5000 × (日期/当月天数)
+function timeProgress(){
+  const label = document.getElementById('dataInfo').textContent;
+  const m = label.match(/(\d{1,2})\.(\d{1,2})(?!.*\d{1,2}\.\d{1,2})/);
+  if(!m) return null;
+  const month = +m[1], day = +m[2];
+  const year = new Date().getFullYear();
+  const daysInMonth = new Date(year, month, 0).getDate();
+  return { month, day, daysInMonth, pct: day/daysInMonth };
+}
+function renderTimeProgress(){
+  const tp = timeProgress();
+  const wrap = document.getElementById('timeProgressWrap');
+  if(!tp){ wrap.style.display='none'; return; }
+  wrap.style.display='';
+  const p = platformRow, h = hallRow;
+  const total = +p['总GMV']||0, goal = +p['总GMV目标']||0;
+  const achieve = goal ? total/goal : null;
+  const pctText = (tp.pct*100).toFixed(2)+'%';
+  const diff = achieve!=null ? achieve - tp.pct : null;
+  const cmp = diff==null ? '' :
+    ' · 总GMV目标达成 '+pct(achieve)+'（'+(diff>=0?'超前 ':'落后 ')+Math.abs(diff*100).toFixed(2)+' 个百分点）';
+  document.getElementById('timeProgressText').textContent =
+    '统计日期 '+tp.month+'.'+tp.day+' · 本月 '+tp.day+'/'+tp.daysInMonth+' 天（'+pctText+'）'+cmp;
+  document.getElementById('timeProgressBarInner').style.width = Math.min(tp.pct*100,100)+'%';
+  document.getElementById('timeGoalMarker').style.left = achieve!=null ? Math.min(achieve*100,100)+'%' : '100%';
+  document.getElementById('timeGoalMarker').style.display = achieve!=null ? '' : 'none';
+}
+function yxThreshold(){
+  const label = document.getElementById('dataInfo').textContent;
+  const m = label.match(/(\d{1,2})\.(\d{1,2})(?!.*\d{1,2}\.\d{1,2})/);
+  if(!m) return 5000;
+  const month = +m[1], day = +m[2];
+  const year = new Date().getFullYear();
+  const daysInMonth = new Date(year, month, 0).getDate();
+  return Math.round(5000 * day / daysInMonth);
+}
+
+function renderCharts(f){
+  const t = f.top;
+  const zoneName = r => r['组织名称'] + (r['类型']==='卫星会客厅' ? '（卫星·挂靠'+(r['挂靠情况']||'无')+'）' : (r['大区'] ? '（'+r['大区']+'）' : ''));
+  const avgTotal = f.all.reduce((s,r)=>s+(+r['总GMV']||0),0)/Math.max(f.all.length,1);
+  getChart('c1').setOption(barOption(t.map(zoneName), t.map(r=>+r['总GMV']||0), '#3b82f6', +avgTotal.toFixed(2), v=>fmt2(v)+'元', 150, v=>fmt2(v)+'元'), true);
+  document.getElementById('rankSub').textContent = '共 '+f.all.length+' 家，展示前 '+t.length+' 名';
+
+  const avgYx = f.all.reduce((s,r)=>s+(+r['优选品GMV']||0),0);
+  const avgT = f.all.reduce((s,r)=>s+(+r['总GMV']||0),0);
+  const avgRatio = avgT ? avgYx/avgT : 0;
+  const thYx = yxThreshold();
+  document.querySelector('#c2').closest('.card').querySelector('h3 span').textContent = '仅展示优选品GMV≥'+fmt(thYx)+'（5000×时间进度）的会客厅 · 橙色线为整体平均';
+  const sortedRatio = f.all.filter(r=>(+r['优选品GMV']||0)>=thYx).sort((a,b)=>(b['优选品占比']||0)-(a['优选品占比']||0)).slice(0,t.length);
+  const yxLabels = sortedRatio.map(r=>'（优选 ¥'+fmt2(+r['优选品GMV']||0)+'）');
+  getChart('c2').setOption(barOption(sortedRatio.map(zoneName), sortedRatio.map(r=>+((r['优选品占比']||0)*100).toFixed(2)), '#f59e0b', +(avgRatio*100).toFixed(2), v=>v+'%', 150, v=>v.toFixed(2)+'%', yxLabels), true);
+
+  const avgPer = avgT ? avgT/Math.max(f.all.reduce((s,r)=>s+(+r['活跃分享官数']||0),0),1) : 0;
+  const sortedPer = f.all.filter(r=>(+r['活跃分享官数']||0)>=10).sort((a,b)=>(b['活跃分享官人均GMV']||0)-(a['活跃分享官人均GMV']||0)).slice(0,t.length);
+  const perLabels = sortedPer.map(r=>'（活跃 '+fmt(+r['活跃分享官数']||0)+' 人）');
+  getChart('c3').setOption(barOption(sortedPer.map(zoneName), sortedPer.map(r=>+(r['活跃分享官人均GMV']||0).toFixed(2)), '#06b6d4', +avgPer.toFixed(2), v=>fmt2(v)+'元', 150, v=>fmt2(v)+'元', perLabels), true);
+
+  const avgAct = f.all.reduce((s,r)=>s+(+r['全部分享官']||0),0) ? f.all.reduce((s,r)=>s+(+r['活跃分享官数']||0),0)/f.all.reduce((s,r)=>s+(+r['全部分享官']||0),0) : 0;
+  const sortedAct = f.all.filter(r=>(+r['活跃分享官数']||0)>=10).sort((a,b)=>(b['分享官活跃率']||0)-(a['分享官活跃率']||0)).slice(0,t.length);
+  const actLabels = sortedAct.map(r=>'（活跃 '+fmt(+r['活跃分享官数']||0)+' 人）');
+  getChart('c4').setOption(barOption(sortedAct.map(zoneName), sortedAct.map(r=>+((r['分享官活跃率']||0)*100).toFixed(2)), '#10b981', +(avgAct*100).toFixed(2), v=>v+'%', 150, v=>v.toFixed(2)+'%', actLabels), true);
+
+  const sortedNew = [...f.all].sort((a,b)=>(b['新增激活分享官']||0)-(a['新增激活分享官']||0)).slice(0,t.length);
+  const avgNew = f.all.reduce((s,r)=>s+(+r['新增激活分享官']||0),0)/Math.max(f.all.length,1);
+  getChart('c5').setOption(barOption(sortedNew.map(zoneName), sortedNew.map(r=>+r['新增激活分享官']||0), '#8b5cf6', +avgNew.toFixed(2), v=>fmt(v)+'人', 150, v=>fmt2(v)+'人'), true);
+}
+
+// ===== 明细表：新表全字段 + 旗下卫星GMV，前4列冻结 =====
+const STICKY_COLS = ['组织名称'];
+const STICKY_W = [190];
+const TABLE_COLS = ["组织名称","类型","挂靠情况","大区","总GMV","旗下卫星GMV","总GMV目标","总GMV达成率","优选品GMV","优选品占比","全部分享官","活跃分享官数","分享官活跃率","活跃分享官人均GMV","协理人数量","新增分享官","新增激活分享官","分享官激活率","协理人人均新增激活分享官数","协理人人均活跃分享官数","销量","客单价","优选品销量","优选品活跃分享官人均GMV","优选品客单价"];
+
+let sortCol = null, sortDir = -1;
+
+function thClick(){
+  const c = this.dataset.col;
+  if(sortCol === c){ sortDir = -sortDir; } else { sortCol = c; sortDir = -1; }
+  render();
+}
+
+function cellText(c, v){
+  const pctCols = new Set(['总GMV达成率','优选品占比','分享官活跃率','分享官激活率']);
+  if(pctCols.has(c)) return pct(v);
+  if(v==null||v==='') return '-';
+  if(['类型','组织名称','挂靠情况','大区'].includes(c)) return v;
+  if(c==='排序') return v;
+  if(c==='总GMV目标') return fmt((+v).toFixed(0));
+  if(typeof v === 'number' || String(v).includes('.')) return fmt2(v);
+  return v;
+}
+
+function renderTable(f){
+  const pctCols = new Set(['总GMV达成率','优选品占比','分享官活跃率','分享官激活率']);
+  let rows = f.all;
+  const sortField = sortCol; // 列名即字段名
+  if(sortCol && sortField){
+    rows = [...rows].sort((a,b)=>{
+      const av=a[sortField], bv=b[sortField];
+      if(['类型','组织名称','挂靠情况','大区'].includes(sortCol)) return String(av||'').localeCompare(String(bv||''),'zh')*sortDir;
+      return ((av==null?-Infinity:+av)-(bv==null?-Infinity:+bv))*sortDir;
+    });
+  }
+  const maxMap = {};
+  TABLE_COLS.forEach(c=>{
+    if(!pctCols.has(c) && !['排序','类型','组织名称','挂靠情况','大区'].includes(c))
+      maxMap[c] = Math.max(...f.all.map(r=>+r[c]||0), 0);
+  });
+  let html = '<thead><tr><th style="left:0;min-width:44px" class="sticky">#</th>';
+  TABLE_COLS.forEach((c,i)=>{
+    const active = sortCol===c;
+    const arrow = active ? (sortDir===-1?'▼':'▲') : '⇅';
+    if(STICKY_COLS.includes(c)){
+      const si = STICKY_COLS.indexOf(c);
+      let left = 46; for(let k=0;k<si;k++) left += STICKY_W[k]||0;
+      const cls = 'sticky' + (si===STICKY_COLS.length-1?' sticky-last':'');
+      html += '<th data-col="'+c+'" class="'+cls+(active?' sorted':'')+'" style="left:'+left+'px;min-width:'+(STICKY_W[si])+'px" title="点击排序">'+c+'<span class="arrow">'+arrow+'</span></th>';
+    } else {
+      html += '<th data-col="'+c+'" class="'+(active?'sorted':'')+'" title="点击排序">'+c+'<span class="arrow">'+arrow+'</span></th>';
+    }
+  });
+  html += '</tr></thead><tbody>';
+  rows.forEach((r,i)=>{
+    html += '<tr><td class="sticky sticky-last" style="left:0">'+(i+1)+'</td>';
+    TABLE_COLS.forEach((c,ci)=>{
+      const v = r[c];
+      let text = cellText(c, v);
+      if(c==='旗下卫星GMV' && !(+v>0)) text = '-';
+      if(c==='挂靠情况' && r['类型']==='标准会客厅') text = r['旗下卫星数'] ? '旗下 '+r['旗下卫星数']+' 家卫星' : '-';
+      let bar='';
+      if(maxMap[c] && maxMap[c]>0 && +v>0){
+        const w = Math.min((+v/maxMap[c])*100,100);
+        bar = '<div class="bg" style="width:'+w+'%"></div>';
+      }
+      if(STICKY_COLS.includes(c)){
+        const si = STICKY_COLS.indexOf(c);
+        let left = 46; for(let k=0;k<si;k++) left += STICKY_W[k]||0;
+        const cls = 'sticky' + (si===STICKY_COLS.length-1?' sticky-last':'');
+        html += '<td class="'+cls+'" style="left:'+left+'px">'+text+'</td>';
+      } else {
+        html += '<td class="bar-cell">'+bar+'<span>'+text+'</span></td>';
+      }
+    });
+    html += '</tr>';
+  });
+  document.getElementById('detailTable').innerHTML = html + '</tbody>';
+  document.querySelectorAll('#detailTable th[data-col]').forEach(th=>th.addEventListener('click', thClick));
+}
+
+function renderDiagnose(f){
+  const arr = f.all;
+  const el = document.getElementById('diagnose');
+  if(!arr.length){ el.innerHTML = '<div class="diag-empty">当前筛选范围内无数据</div>'; return; }
+  const total = arr.reduce((s,r)=>s+(+r['总GMV']||0),0);
+  const yx = arr.reduce((s,r)=>s+(+r['优选品GMV']||0),0);
+  const allO = arr.reduce((s,r)=>s+(+r['全部分享官']||0),0);
+  const actO = arr.reduce((s,r)=>s+(+r['活跃分享官数']||0),0);
+  const newO = arr.reduce((s,r)=>s+(+r['新增激活分享官']||0),0);
+  const avgRatio = total ? yx/total : 0;
+  const avgAct = allO ? actO/allO : 0;
+  const avgPer = actO ? total/actO : 0;
+  const withGoal = arr.filter(r=>+r['总GMV目标']>0);
+  const goal = withGoal.reduce((s,r)=>s+(+r['总GMV目标']||0),0);
+  const achieve = goal ? total/goal : null;
+  const rank = [...arr].sort((a,b)=>(b['总GMV']||0)-(a['总GMV']||0));
+  const top1 = rank[0];
+  const concentration = total ? (rank.slice(0,5).reduce((s,r)=>s+(+r['总GMV']||0),0)/total*100).toFixed(2) : 0;
+
+  let ratioComment = '处于中等水平，仍有提升空间';
+  if(avgRatio>=0.3) ratioComment = '优选结构良好';
+  else if(avgRatio<0.15) ratioComment = '偏低，建议关注优选品选品与主推力度';
+
+  const items = [
+    '📊 当前范围共 <b>'+arr.length+'</b> 家会客厅，总GMV <b>¥'+fmt2(total)+'</b>'+(achieve!=null?'，目标达成 <b>'+pct(achieve)+'</b>（基于已设目标统计）':'（本次数据未设目标）')+'。',
+    '🍊 优选品GMV占比整体为 <b>'+pct(avgRatio)+'</b>，'+ratioComment+'。',
+    '🔥 分享官活跃率整体为 <b>'+pct(avgAct)+'</b>（活跃 '+actO+' / 全部 '+allO+' 人），本期新增激活 <b>'+fmt(newO)+'</b> 人。',
+    '💰 活跃分享官人均GMV整体为 <b>¥'+fmt(avgPer.toFixed(2))+'</b>，头部会客厅 <b>'+(top1?top1['组织名称']:'-')+'</b> 贡献GMV ¥'+fmt2(top1?top1['总GMV']:0)+'。',
+    '📈 GMV 前 5 名会客厅合计贡献 <b>'+concentration+'%</b>'+(concentration>50?'，业绩集中度偏高，需关注尾部会客厅造血能力':'，分布相对均衡。')
+  ];
+  const summaryHtml = '<div class="diag-summary">'+items.map(t=>'<div class="item">'+t+'</div>').join('')+'</div>';
+
+  const rankAssist = [...arr].filter(r=>(+r['协理人数量']||0)>0).sort((a,b)=>(+a['协理人人均新增激活分享官数']||0)-(+b['协理人人均新增激活分享官数']||0));
+  const bottom20 = new Set(rankAssist.slice(0,20).map(r=>r['组织名称']));
+  const top20 = new Set(rankAssist.slice(-20).map(r=>r['组织名称']));
+
+  const warns = [];
+  arr.forEach(r=>{
+    const tags = [];
+    if((+r['总GMV']||0) <= 10000) tags.push(['总GMV ¥'+fmt2(+r['总GMV']||0)+' ≤1万','w']);
+    if((+r['优选品占比']||0) <= 0.25) tags.push(['优选占比 '+pct(r['优选品占比']||0)+' ≤25%','w']);
+    if(bottom20.has(r['组织名称']) && (+r['协理人数量']||0)>0) tags.push(['协理人人均激活 '+fmt2(+r['协理人人均新增激活分享官数']||0)+' 后20','w']);
+    if(tags.length>=2) warns.push('<li><b>'+r['组织名称']+'</b>（'+r['大区']+'）：'+tags.map(t=>'<span class="tag '+t[1]+'">'+t[0]+'</span>').join('')+'</li>');
+  });
+
+  const goods = [];
+  arr.forEach(r=>{
+    const tags = [];
+    if((+r['总GMV']||0) >= 100000) tags.push(['总GMV ¥'+fmt2(+r['总GMV']||0)+' ≥10万','g']);
+    if((+r['优选品占比']||0) >= 0.5) tags.push(['优选占比 '+pct(r['优选品占比']||0)+' ≥50%','g']);
+    if(top20.has(r['组织名称']) && (+r['协理人数量']||0)>0) tags.push(['协理人人均激活 '+fmt2(+r['协理人人均新增激活分享官数']||0)+' 前20','g']);
+    if(tags.length>=2) goods.push('<li><b>'+r['组织名称']+'</b>（'+r['大区']+'）：'+tags.map(t=>'<span class="tag '+t[1]+'">'+t[0]+'</span>').join('')+'</li>');
+  });
+
+  el.innerHTML = summaryHtml +
+    '<div class="diag-cols">' +
+    '<div class="diag-box warn"><h4>⚠️ 需重点关注'+(warns.length?'（命中≥2项预警，'+warns.length+' 家）':'')+'</h4>'+(warns.length?'<ul>'+warns.join('')+'</ul>':'<div class="diag-empty">暂无，各项指标均正常 👍</div>')+'</div>' +
+    '<div class="diag-box good"><h4>✨ 表现亮点'+(goods.length?'（命中≥2项亮点，'+goods.length+' 家）':'')+'</h4>'+(goods.length?'<ul>'+goods.join('')+'</ul>':'<div class="diag-empty">暂无</div>')+'</div>' +
+    '</div>';
+}
+
+function render(){
+  const f = filtered();
+  renderTimeProgress();
+  renderPlatformKpis();
+  renderKpis(f.all);
+  renderCharts(f);
+  renderDiagnose(f);
+  renderTable(f);
+}
+
+function initZoneFilter(){
+  const zones = [...new Set(allHalls().map(r=>r['大区']).filter(Boolean))];
+  const sel = document.getElementById('fZone');
+  sel.innerHTML = '<option value="">全部大区</option>' + zones.map(z=>'<option>'+z+'</option>').join('');
+}
+function resetFilters(){
+  document.getElementById('fType').value='';
+  document.getElementById('fZone').value='';
+  document.getElementById('fName').value='';
+  document.getElementById('fCoach').value='';
+  document.getElementById('fSort').value='rank';
+  document.getElementById('fTop').value='10';
+  render();
+}
+['fType','fZone','fName','fSort','fTop','fCoach'].forEach(id=>{
+  document.getElementById(id).addEventListener(id==='fName'?'input':'change', render);
+});
+
+// ===== Excel 导入：导入新版数据表（含类型/挂靠情况两列）后自动刷新 =====
+document.getElementById('fileInput').addEventListener('change', e=>{
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = ev=>{
+    try{
+      const wb = XLSX.read(new Uint8Array(ev.target.result), {type:'array'});
+      let rows=null, header=null;
+      for(const name of wb.SheetNames){
+        const json = XLSX.utils.sheet_to_json(wb.Sheets[name], {header:1, defval:null});
+        const h = (json[0]||[]).map(x=>String(x||'').trim());
+        if(h.some(x=>x.includes('总GMV')) && h.some(x=>x.includes('组织名称')) && h.some(x=>x.includes('类型'))){ rows=json; header=h; break; }
+        if(h.some(x=>x.includes('总GMV')) && h.some(x=>x.includes('组织名称')) && !rows){ rows=json; header=h; }
+      }
+      if(!rows){ alert('未识别到数据表'); return; }
+      const idx = c => header.findIndex(h=>h.includes(c));
+      // 优选品sheet补充字段
+      const extraMap = {};
+      for(const name of wb.SheetNames){
+        const json = XLSX.utils.sheet_to_json(wb.Sheets[name], {header:1, defval:null});
+        const h = (json[0]||[]).map(x=>String(x||'').trim());
+        if(h.some(x=>x.includes('优选品活跃分享官人均GMV'))){
+          const iN=idx('组织名称'), iP=h.findIndex(x=>x.includes('优选品活跃分享官人均GMV')), iPr=h.findIndex(x=>x.includes('优选品客单价'));
+          for(let i=1;i<json.length;i++){
+            const r=json[i]; if(!r||!r[iN]) continue;
+            extraMap[String(r[iN]).trim()] = [+r[iP]||0, +r[iPr]||0];
+          }
+        }
+      }
+      const iType=idx('类型'), iAttach=idx('挂靠情况'),
+            iName=idx('组织名称'), iZone=idx('大区'), iTotal=idx('总GMV'), iGoal=idx('总GMV目标'),
+            iAch=idx('达成率'), iYx=idx('优选品GMV'), iRatio=idx('占比'),
+            iAll=idx('全部分享官'), iAct=idx('活跃分享官数'), iRate=idx('活跃率'),
+            iXl=idx('销量'), iPrice=idx('客单价'), iNew=idx('新增激活'), iNewShare=idx('新增分享官'), iNewRate=idx('分享官激活率'), iYxSales=idx('优选品销量'),
+            iAssistN=idx('协理人人均新增激活'), iAssistA=idx('协理人人均活跃'), iAssistCnt=idx('协理人数量');
+      if(iName<0||iTotal<0||iType<0){ alert('未识别到「类型 / 组织名称 / 总GMV」列，请导入新版数据表'); return; }
+      const recs = [];
+      for(let i=1;i<rows.length;i++){
+        const r = rows[i];
+        const typ = r[iType] ? String(r[iType]).trim() : '';
+        if(!typ) continue;
+        let name = r[iName] ? String(r[iName]).trim() : '';
+        if(!name) name = typ; // 非会客厅/总平台行
+        if(typeof r[iTotal] !== 'number') continue;
+        const total = +r[iTotal]||0, yx = +r[iYx]||0, allO=+r[iAll]||0, actO=+r[iAct]||0;
+        const ex = extraMap[name]||[0,0];
+        recs.push({
+          '排序':(typeof r[0]==='number')?r[0]:null,
+          '类型':typ, '组织名称':name,
+          '挂靠情况': iAttach>=0&&r[iAttach]?String(r[iAttach]).trim():null,
+          '大区': iZone>=0?(r[iZone]??''):'',
+          '总GMV':total, '总GMV目标':+r[iGoal]||0,
+          '总GMV达成率': iAch>=0?(+r[iAch]||(total&&r[iGoal]?total/r[iGoal]:0)):0,
+          '优选品GMV':yx, '优选品占比': iRatio>=0?(+r[iRatio]||(total?yx/total:0)):(total?yx/total:0),
+          '全部分享官':allO, '活跃分享官数':actO, '分享官活跃率': iRate>=0?(+r[iRate]||(allO?actO/allO:0)):(allO?actO/allO:0),
+          '活跃分享官人均GMV':actO?total/actO:0,
+          '协理人数量': iAssistCnt>=0?(+r[iAssistCnt]||0):0,
+          '新增激活分享官': iNew>=0?(+r[iNew]||0):0,
+          '新增分享官': iNewShare>=0?(+r[iNewShare]||0):null,
+          '分享官激活率': iNewRate>=0?(+r[iNewRate]||null):(iNew>=0&&allO&&r[iNew]!=null?(+r[iNew]||0)/allO:null),
+          '协理人人均新增激活分享官数': iAssistN>=0?(+r[iAssistN]||0):0,
+          '协理人人均活跃分享官数': iAssistA>=0?(+r[iAssistA]||0):0,
+          '销量':+r[iXl]||0, '客单价':+r[iPrice]||0,
+          '优选品销量': iYxSales>=0?(+r[iYxSales]||0):0,
+          '优选品活跃分享官人均GMV':ex[0], '优选品客单价':ex[1]
+        });
+      }
+      if(!recs.length){ alert('未解析到有效数据行'); return; }
+      records = recs;
+      buildDerived(records);
+      initZoneFilter();
+      let range = (file.name.match(/\d{1,2}\.\d{1,2}-\d{1,2}\.\d{1,2}/)||[])[0];
+      const label = range || file.name.replace(/\.xlsx?$/i,'');
+      const hallCnt = allHalls().length;
+      document.getElementById('dataInfo').textContent = '当前数据：'+label+' 会客厅业绩（'+hallCnt+' 家会客厅）';
+      resetFilters();
+      alert('✅ 导入成功：'+hallCnt+' 家会客厅（含非会客厅/总平台汇总），面板已更新');
+    }catch(err){ console.error(err); alert('解析失败：'+err.message); }
+  };
+  reader.readAsArrayBuffer(file);
+  e.target.value='';
+});
+
+initZoneFilter();
+document.getElementById('dataInfo').textContent = '当前数据：12.1-12.3 会客厅业绩（分享版）（'+allHalls().length+' 家会客厅）';
+const fCoachSel = document.getElementById('fCoach');
+fCoachSel.options[0].textContent = '不筛选（全部'+records.filter(isHall).length+'家）';
+render();
+</script></script>
+
+<script>
+(function(){
+  const tokenInput = document.getElementById('ghToken');
+  const tokenStatus = document.getElementById('tokenStatus');
+  const btnDeploy = document.getElementById('btnDeploy');
+  const statusEl = document.getElementById('deployStatus');
+  let savedToken = localStorage.getItem('gh_token')||'';
+  tokenInput.value = savedToken;
+  tokenStatus.textContent = savedToken ? '✅ 已保存本机' : '';
+  document.getElementById('btnSaveToken').addEventListener('click', ()=>{
+    savedToken = tokenInput.value.trim();
+    localStorage.setItem('gh_token', savedToken);
+    tokenStatus.textContent = savedToken ? '✅ 已保存本机' : '已清除';
+    if(savedToken) tokenInput.value='';
+  });
+
+  let ready = false;
+  let lastLabel = document.getElementById('dataInfo').textContent;
+  document.getElementById('fileInput').addEventListener('change', ()=>{
+    ready = false; btnDeploy.disabled = true;
+    statusEl.textContent = '⏳ 正在解析…';
+    const check = setInterval(()=>{
+      const label = document.getElementById('dataInfo').textContent;
+      if(label !== lastLabel){
+        clearInterval(check); lastLabel = label;
+        ready = true; btnDeploy.disabled = false;
+        statusEl.textContent = '✅ 预览已更新，可部署';
+      }
+    }, 300);
+    setTimeout(()=>clearInterval(check), 20000);
+  });
+
+  btnDeploy.addEventListener('click', async ()=>{
+    if(!ready){ alert('请先导入 Excel'); return; }
+    const token = savedToken || tokenInput.value.trim();
+    if(!token){ alert('请先填写并保存 GitHub Token'); return; }
+    btnDeploy.disabled = true; statusEl.textContent = '🚀 正在部署…';
+    try{
+      const rows = records.map(o => HDR.map(k=>{
+        if(k==='优选品GMV/总GMV（占比）') return o['优选品占比']!=null?+o['优选品占比']||0:null;
+        const v = o[k];
+        return (v==null||v==='')?null:(typeof v==='number'?v:String(v));
+      }));
+      const content = 'window.DASHBOARD_HDR=' + JSON.stringify(HDR) + ';\nwindow.DASHBOARD_RAW=' + JSON.stringify(rows) + ';\n';
+      const api = 'https://api.github.com/repos/meu-yulu/meeting-room-dashboard/contents/data.js';
+      let sha = null;
+      const res = await fetch(api, {headers:{'Authorization':'Bearer '+token,'User-Agent':'admin'}});
+      if(res.ok) sha = (await res.json()).sha;
+      const put = await fetch(api, {method:'PUT',
+        headers:{'Authorization':'Bearer '+token,'Content-Type':'application/json','User-Agent':'admin'},
+        body: JSON.stringify({message:'数据更新 '+new Date().toLocaleString('zh-CN'), content:btoa(unescape(encodeURIComponent(content))), sha:sha})});
+      if(put.ok){ statusEl.textContent='✅ 部署成功！约1-2分钟后所有人可见（如对方浏览器缓存旧数据，Ctrl+F5 刷新）'; }
+      else { const err = await put.json().catch(()=>({}));
+        statusEl.textContent='❌ 部署失败：'+(err.message||put.status);
+        if(put.status===401||put.status===403) statusEl.textContent+='（Token 无写权限或已过期）';
+        btnDeploy.disabled = false; }
+    }catch(e){ statusEl.textContent='❌ 部署失败：'+e.message; btnDeploy.disabled=false; }
+  });
+})();
+</script>
+</body>
+</html>
