@@ -114,7 +114,7 @@ tr:hover td { background:#f8fafc; }
 
 <div class="kpi-section-title">🌐 总平台指标 <span class="tag">含会客厅 + 非会客厅，每张卡下方分层展示：总平台 = 会客厅 + 非会客厅</span></div>
 <div id="kpisPlatform" class="kpis"></div>
-<div class="kpi-section-title">🏠 会客厅指标 <span class="tag">标准会客厅 + 未挂靠标准的卫星会客厅（去重口径），随筛选联动</span></div>
+<div class="kpi-section-title">🏠 会客厅指标 <span class="tag">前3卡统计全部会客厅（标准+卫星）；其余指标为去重口径（标准+未挂靠卫星）</span></div>
 <div id="kpis" class="kpis"></div>
 
 <div class="grid">
@@ -282,12 +282,14 @@ function dedupeHalls(arr){
   // 统计口径：标准会客厅 + 未挂靠标准的卫星会客厅（挂靠情况为“无”）
   return arr.filter(r=>r['类型']==='标准会客厅' || (r['类型']==='卫星会客厅' && (!r['挂靠情况'] || r['挂靠情况']==='无')));
 }
-function renderKpis(arr){
-  arr = dedupeHalls(arr);
-  const ge100k = arr.filter(r=>(+r['总GMV']||0)>=100000).length;
-  const satCount = arr.filter(r=>r['类型']==='卫星会客厅').length;
-  const stdCount = arr.filter(r=>r['类型']==='标准会客厅').length;
-  const le10k = arr.filter(r=>(+r['总GMV']||0)<=10000).length;
+function renderKpis(arrAll){
+  const arr = dedupeHalls(arrAll);
+  // 前3个指标卡：统计全部会客厅（所有标准+所有卫星）
+  const ge100k = arrAll.filter(r=>(+r['总GMV']||0)>=100000).length;
+  const satCount = arrAll.filter(r=>r['类型']==='卫星会客厅').length;
+  const stdCount = arrAll.filter(r=>r['类型']==='标准会客厅').length;
+  const le10k = arrAll.filter(r=>(+r['总GMV']||0)<=10000).length;
+  const allCnt = arrAll.length;
   const total = arr.reduce((s,r)=>s+(+r['总GMV']||0),0);
   const yx = arr.reduce((s,r)=>s+(+r['优选品GMV']||0),0);
   const allOff = arr.reduce((s,r)=>s+(+r['全部分享官']||0),0);
@@ -297,9 +299,9 @@ function renderKpis(arr){
   const goalArr = arr.filter(r=>+r['总GMV目标']>0);
   const goal = goalArr.reduce((s,r)=>s+(+r['总GMV目标']||0),0);
   const html = `
-  <div class="kpi cyan"><div class="name">会客厅数量</div><div class="val">${arr.length}<small> 家</small></div><div class="extra">标准会客厅：${stdCount} 家<br>卫星会客厅：${satCount} 家</div></div>
-  <div class="kpi green"><div class="name">总GMV≥10万 会客厅</div><div class="val">${ge100k}<small> 家</small></div><div class="extra">占当前范围 ${arr.length?pct(ge100k/arr.length):'-'}</div></div>
-  <div class="kpi orange"><div class="name">总GMV≤1万 会客厅</div><div class="val">${le10k}<small> 家</small></div><div class="extra">占当前范围 ${arr.length?pct(le10k/arr.length):'-'}</div></div>
+  <div class="kpi cyan"><div class="name">会客厅数量</div><div class="val">${allCnt}<small> 家</small></div><div class="extra">标准会客厅：${stdCount} 家<br>卫星会客厅：${satCount} 家</div></div>
+  <div class="kpi green"><div class="name">总GMV≥10万 会客厅</div><div class="val">${ge100k}<small> 家</small></div><div class="extra">占当前范围 ${allCnt?pct(ge100k/allCnt):'-'}</div></div>
+  <div class="kpi orange"><div class="name">总GMV≤1万 会客厅</div><div class="val">${le10k}<small> 家</small></div><div class="extra">占当前范围 ${allCnt?pct(le10k/allCnt):'-'}</div></div>
   <div class="kpi blue"><div class="name">总GMV（元）</div><div class="val">¥${fmt2(total)}</div><div class="extra">目标 ¥${fmt2(goal)}<br>达成 ${goal?pct(total/goal):'-'}</div></div>
   <div class="kpi orange"><div class="name">优选品GMV / 总GMV 占比</div><div class="val">${total?pct(yx/total):'-'}</div><div class="extra">优选品GMV ¥${fmt2(yx)}</div></div>
   <div class="kpi green"><div class="name">分享官活跃率</div><div class="val">${allOff?pct(actOff/allOff):'-'}</div><div class="extra">活跃 ${actOff} / 全部 ${allOff} 人</div></div>
