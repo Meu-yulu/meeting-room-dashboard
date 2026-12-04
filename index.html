@@ -296,8 +296,7 @@ function renderKpis(arrAll){
   const actOff = arr.reduce((s,r)=>s+(+r['活跃分享官数']||0),0);
   const sales = arr.reduce((s,r)=>s+(+r['销量']||0),0);
   const newOff = arr.reduce((s,r)=>s+(+r['新增激活分享官']||0),0);
-  const goalArr = arr.filter(r=>+r['总GMV目标']>0);
-  const goal = goalArr.reduce((s,r)=>s+(+r['总GMV目标']||0),0);
+  const goal = 2000000; // 会客厅总GMV目标固定为200万
   const html = `
   <div class="kpi cyan"><div class="name">会客厅数量</div><div class="val">${allCnt}<small> 家</small></div><div class="extra">标准会客厅：${stdCount} 家<br>卫星会客厅：${satCount} 家</div></div>
   <div class="kpi green"><div class="name">总GMV≥10万 会客厅</div><div class="val">${ge100k}<small> 家</small></div><div class="extra">占当前范围 ${allCnt?pct(ge100k/allCnt):'-'}</div></div>
