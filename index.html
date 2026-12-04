@@ -296,6 +296,7 @@ function renderKpis(arrAll){
   const actOff = arr.reduce((s,r)=>s+(+r['活跃分享官数']||0),0);
   const sales = arr.reduce((s,r)=>s+(+r['销量']||0),0);
   const newOff = arr.reduce((s,r)=>s+(+r['新增激活分享官']||0),0);
+  const newOfficerSum = arr.reduce((s,r)=>s+(+r['新增分享官']||0),0);
   const goal = 2000000; // 会客厅总GMV目标固定为200万
   const html = `
   <div class="kpi cyan"><div class="name">会客厅数量</div><div class="val">${allCnt}<small> 家</small></div><div class="extra">标准会客厅：${stdCount} 家<br>卫星会客厅：${satCount} 家</div></div>
@@ -304,7 +305,7 @@ function renderKpis(arrAll){
   <div class="kpi blue"><div class="name">总GMV（元）</div><div class="val">¥${fmt2(total)}</div><div class="extra">目标 ¥${fmt2(goal)}<br>达成 ${goal?pct(total/goal):'-'}</div></div>
   <div class="kpi orange"><div class="name">优选品GMV / 总GMV 占比</div><div class="val">${total?pct(yx/total):'-'}</div><div class="extra">优选品GMV ¥${fmt2(yx)}</div></div>
   <div class="kpi green"><div class="name">分享官活跃率</div><div class="val">${allOff?pct(actOff/allOff):'-'}</div><div class="extra">活跃 ${actOff} / 全部 ${allOff} 人</div></div>
-  <div class="kpi purple"><div class="name">新增激活分享官总数</div><div class="val">${fmt(newOff)}<small> 人</small></div><div class="extra">${allOff?'占全部分享官 '+pct(newOff/allOff):'本期新激活之和'}</div></div>
+  <div class="kpi purple"><div class="name">新增激活分享官总数</div><div class="val">${fmt(newOff)}<small> 人</small></div><div class="extra">${newOfficerSum?'占全部新增分享官 '+pct(newOff/newOfficerSum):'本期新激活之和'}</div></div>
   <div class="kpi red"><div class="name">总销量</div><div class="val">${fmt(sales)}<small> 件</small></div><div class="extra">客单价 ¥${sales?fmt((total/sales).toFixed(2)):'-'}</div></div>`;
   document.getElementById('kpis').innerHTML = html;
 }
