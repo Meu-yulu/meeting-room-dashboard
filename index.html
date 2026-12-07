@@ -666,7 +666,7 @@ document.getElementById('fileInput').addEventListener('change', e=>{
 });
 
 initZoneFilter();
-document.getElementById('dataInfo').textContent = '当前数据：12.1-12.3 会客厅业绩（分享版）（'+allHalls().length+' 家会客厅）';
+document.getElementById('dataInfo').textContent = (window.DASHBOARD_META&&window.DASHBOARD_META.label ? '当前数据：'+window.DASHBOARD_META.label+' 会客厅业绩（'+allHalls().length+' 家会客厅）' : '当前数据：12.1-12.6 会客厅业绩（'+allHalls().length+' 家会客厅）');
 const fCoachSel = document.getElementById('fCoach');
 fCoachSel.options[0].textContent = '不筛选（全部）';
 render();
