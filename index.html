@@ -155,9 +155,7 @@ tr:hover td { background:#f8fafc; }
     <summary style="cursor:pointer;font-size:15px;font-weight:bold;color:#1e3a8a;">📖 统计口径说明（点击展开/收起）</summary>
     <div style="margin-top:10px;font-size:13px;color:#475569;line-height:2;">
       <div style="font-weight:bold;color:#1e293b;">📌 数据口径</div>
-      <div>（1）目标为"0"，即该会客厅未填写会客厅目标，对应的达成率也会为0%。</div>
-      <div>（2）目前统计的新增激活分享官是指完成实名认证或产生一个订单的即算该分享官已激活。</div>
-      <div>（3）若总GMV达成率大于等于100%，则可能是该会客厅的总GMV目标填写有误。</div>
+      <div>（1）目标为"0"，即该会客厅未填写12月份会客厅目标，对应的达成率也会为0%。<br>（2）以上标准会客厅的业绩均包含挂靠旗下的卫星会客厅业绩。<br>（3）以上会客厅的业绩=标准会客厅业绩+未挂靠标准的卫星会客厅业绩</div>
       <div style="color:#94a3b8;margin-top:8px;">* 说明文字来自原始 Excel 表，如每日更新数据的口径有变，导入后请以最新表格说明为准。</div>
     </div>
   </details>
@@ -424,13 +422,14 @@ function thClick(){
   render();
 }
 
+const INT_COLS = new Set(['排序','全部分享官','活跃分享官数','协理人数量','新增分享官','新增激活分享官','销量','优选品销量','总GMV目标']);
+
 function cellText(c, v){
   const pctCols = new Set(['总GMV达成率','优选品占比','分享官活跃率','分享官激活率']);
   if(pctCols.has(c)) return pct(v);
   if(v==null||v==='') return '-';
   if(['类型','组织名称','挂靠情况','大区'].includes(c)) return v;
-  if(c==='排序') return v;
-  if(c==='总GMV目标') return fmt((+v).toFixed(0));
+  if(INT_COLS.has(c)) return (+v||0).toLocaleString('zh-CN',{maximumFractionDigits:0});
   if(typeof v === 'number' || String(v).includes('.')) return fmt2(v);
   return v;
 }
