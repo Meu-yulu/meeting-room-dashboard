@@ -615,14 +615,28 @@ document.getElementById('fileInput').addEventListener('change', e=>{
         if(h.some(x=>x.includes('总GMV')) && h.some(x=>x.includes('组织名称')) && !rows){ rows=json; header=h; }
       }
       if(!rows){ alert('未识别到数据表'); return; }
-      const idx = c => header.findIndex(h=>h.includes(c));
+      const ALIAS = {'活跃分享官数':['活跃分享官数','活跃分享官'], '优选品客单价':['优选品客单价','客单价']};
+      const idx = c => {
+        const list = ALIAS[c]||[c];
+        for(const a of list){
+          let i = header.findIndex(h=>h.trim()===a);
+          if(i>=0) return i;
+        }
+        for(const a of list){
+          let i = header.findIndex(h=>h.includes(a));
+          if(i>=0) return i;
+        }
+        return -1;
+      };
       // 优选品sheet补充字段
       const extraMap = {};
       for(const name of wb.SheetNames){
         const json = XLSX.utils.sheet_to_json(wb.Sheets[name], {header:1, defval:null});
         const h = (json[0]||[]).map(x=>String(x||'').trim());
         if(h.some(x=>x.includes('优选品活跃分享官人均GMV'))){
-          const iN=idx('组织名称'), iP=h.findIndex(x=>x.includes('优选品活跃分享官人均GMV')), iPr=h.findIndex(x=>x.includes('优选品客单价'));
+          const iN=h.findIndex(x=>x.includes('组织名称')), iP=h.findIndex(x=>x.includes('优选品活跃分享官人均GMV'));
+          let iPr=h.findIndex(x=>x.includes('优选品客单价'));
+          if(iPr<0) iPr=h.findIndex(x=>x.trim()==='客单价');
           for(let i=1;i<json.length;i++){
             const r=json[i]; if(!r||!r[iN]) continue;
             extraMap[String(r[iN]).trim()] = [+r[iP]||0, +r[iPr]||0];
