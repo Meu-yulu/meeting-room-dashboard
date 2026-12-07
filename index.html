@@ -105,7 +105,7 @@ tr:hover td { background:#f8fafc; }
 <div class="filters">
   <label>类型：<select id="fType"><option value="">全部</option><option>标准会客厅</option><option>卫星会客厅</option></select></label>
   <label>大区：<select id="fZone"><option value="">全部大区</option></select></label>
-  <label>1V1陪跑：<select id="fCoach"><option value="">不筛选（全部116家）</option><option value="__ALL__">全部陪跑人员（20家）</option><option>小玉</option><option>嘉慧</option><option>俊华</option><option>雨露</option><option>星星</option><option>供应链</option><option>芳姐</option></select></label>
+  <label>1V1陪跑：<select id="fCoach"><option value="">不筛选（全部）</option><option value="__ALL__">全部陪跑人员（20家）</option><option>小玉</option><option>嘉慧</option><option>俊华</option><option>雨露</option><option>星星</option><option>供应链</option><option>芳姐</option></select></label>
   <label>会客厅：<input id="fName" type="text" placeholder="搜索会客厅名称（输入标准会客厅名称可联动旗下卫星）"></label>
   <label>排序指标：<select id="fSort"><option value="rank">默认排序</option>
     <option value="total">总GMV</option>
@@ -668,7 +668,7 @@ document.getElementById('fileInput').addEventListener('change', e=>{
 initZoneFilter();
 document.getElementById('dataInfo').textContent = '当前数据：12.1-12.3 会客厅业绩（分享版）（'+allHalls().length+' 家会客厅）';
 const fCoachSel = document.getElementById('fCoach');
-fCoachSel.options[0].textContent = '不筛选（全部'+records.filter(isHall).length+'家）';
+fCoachSel.options[0].textContent = '不筛选（全部）';
 render();
 </script></script>
 </body>
