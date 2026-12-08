@@ -103,7 +103,7 @@ tr:hover td { background:#f8fafc; }
 <div class="header">
   <div>
     <h1>📊 会客厅业绩数据面板</h1>
-    <div class="sub" id="dataInfo">当前数据：12.1 会客厅业绩（117 家）</div>
+    <div class="sub" id="dataInfo">当前数据：加载中…</div>
   </div>
   <div style="display:flex;gap:10px;align-items:center;">
     <span class="sub" id="importTip">每日更新：导入新的业绩 Excel 即可自动刷新全部指标</span>
@@ -183,7 +183,7 @@ tr:hover td { background:#f8fafc; }
 
 <div class="footer">会客厅业绩数据面板 · 每日导入最新 Excel 自动更新 · 全部计算在本地浏览器完成</div>
 
-<script src="data.js"></script>
+<script>document.write('<script src="data.js?t=' + Date.now() + '"><\/script>');</script>
 <script>
 // ===== 数据加载：优先线上 data.js（管理员部署更新），否则用内置数据 =====
 const BUILTIN_HDR = ["排序", "类型", "组织名称", "挂靠情况", "大区", "总GMV", "总GMV目标", "总GMV达成率", "优选品GMV", "优选品GMV/总GMV（占比）", "全部分享官", "活跃分享官数", "分享官活跃率", "协理人数量", "新增分享官", "新增激活分享官", "分享官激活率", "协理人人均新增激活分享官数", "协理人人均活跃分享官数", "活跃分享官人均GMV", "销量", "客单价", "优选品销量", "优选品活跃分享官人均GMV", "优选品客单价"];
@@ -698,7 +698,7 @@ document.getElementById('fileInput').addEventListener('change', e=>{
 });
 
 initZoneFilter();
-document.getElementById('dataInfo').textContent = '当前数据：12.1-12.3 会客厅业绩（分享版）（'+allHalls().length+' 家会客厅）';
+document.getElementById('dataInfo').textContent = (window.DASHBOARD_META&&window.DASHBOARD_META.label ? '当前数据：'+window.DASHBOARD_META.label+' 会客厅业绩（'+allHalls().length+' 家会客厅）' : '当前数据：12.1 会客厅业绩（'+allHalls().length+' 家会客厅）');
 const fCoachSel = document.getElementById('fCoach');
 fCoachSel.options[0].textContent = '不筛选（全部'+records.filter(isHall).length+'家）';
 render();
