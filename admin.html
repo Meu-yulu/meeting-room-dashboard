@@ -633,8 +633,10 @@ document.getElementById('fileInput').addEventListener('change', e=>{
       for(const name of wb.SheetNames){
         const json = XLSX.utils.sheet_to_json(wb.Sheets[name], {header:1, defval:null});
         const h = (json[0]||[]).map(x=>String(x||'').trim());
-        if(h.some(x=>x.includes('优选品活跃分享官人均GMV'))){
-          const iN=h.findIndex(x=>x.includes('组织名称')), iP=h.findIndex(x=>x.includes('优选品活跃分享官人均GMV'));
+        if(h.some(x=>x.includes('优选品活跃分享官人均GMV')) || h.some(x=>x.trim()==='活跃分享官人均GMV')){
+          const iN=h.findIndex(x=>x.includes('组织名称'));
+          let iP=h.findIndex(x=>x.includes('优选品活跃分享官人均GMV'));
+          if(iP<0) iP=h.findIndex(x=>x.trim()==='活跃分享官人均GMV');
           let iPr=h.findIndex(x=>x.includes('优选品客单价'));
           if(iPr<0) iPr=h.findIndex(x=>x.trim()==='客单价');
           for(let i=1;i<json.length;i++){
@@ -690,6 +692,7 @@ document.getElementById('fileInput').addEventListener('change', e=>{
       const hallCnt = allHalls().length;
       document.getElementById('dataInfo').textContent = '当前数据：'+label+' 会客厅业绩（'+hallCnt+' 家会客厅）';
       resetFilters();
+      window.dispatchEvent(new Event('dashboard:data-imported'));
       alert('✅ 导入成功：'+hallCnt+' 家会客厅（含非会客厅/总平台汇总），面板已更新');
     }catch(err){ console.error(err); alert('解析失败：'+err.message); }
   };
@@ -721,19 +724,15 @@ render();
   });
 
   let ready = false;
-  let lastLabel = document.getElementById('dataInfo').textContent;
   document.getElementById('fileInput').addEventListener('change', ()=>{
-    ready = false; btnDeploy.disabled = true;
-    statusEl.textContent = '⏳ 正在解析…';
-    const check = setInterval(()=>{
-      const label = document.getElementById('dataInfo').textContent;
-      if(label !== lastLabel){
-        clearInterval(check); lastLabel = label;
-        ready = true; btnDeploy.disabled = false;
-        statusEl.textContent = '✅ 预览已更新，可部署';
-      }
-    }, 300);
-    setTimeout(()=>clearInterval(check), 20000);
+    ready = false;
+    btnDeploy.disabled = true;
+    statusEl.textContent = '⏳ 正在解析 Excel…';
+  });
+  window.addEventListener('dashboard:data-imported', ()=>{
+    ready = true;
+    btnDeploy.disabled = false;
+    statusEl.textContent = '✅ 新数据已解析，可部署（即使日期标签与旧数据相同也可部署）';
   });
 
   btnDeploy.addEventListener('click', async ()=>{
