@@ -25,7 +25,7 @@ body { background:#f0f3f8; color:#333; padding:16px; }
 .kpi::before { content:""; position:absolute; left:0; top:0; bottom:0; width:4px; }
 .kpi.blue::before{background:#3b82f6} .kpi.orange::before{background:#f59e0b} .kpi.green::before{background:#10b981} .kpi.purple::before{background:#8b5cf6} .kpi.red::before{background:#ef4444} .kpi.cyan::before{background:#06b6d4}
 .kpi .name { font-size:13px; color:#888; }
-.kpi .val { font-size:26px; font-weight:700; margin-top:6px; color:#1e293b; }
+.kpi .val { font-size:clamp(15px,1vw,22px); font-weight:700; margin-top:6px; color:#1e293b; white-space:nowrap; letter-spacing:-.5px; font-variant-numeric:tabular-nums; }
 .kpi .val small { font-size:13px; color:#94a3b8; font-weight:400; }
 .kpi .extra { font-size:12px; color:#94a3b8; margin-top:4px; line-height:1.7; }
 .grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
