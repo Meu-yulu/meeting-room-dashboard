@@ -602,19 +602,29 @@ document.getElementById('fileInput').addEventListener('change', e=>{
       }
       if(!rows){ alert('未识别到数据表'); return; }
       const ALIAS = {'活跃分享官数':['活跃分享官数','活跃分享官'], '优选品客单价':['优选品客单价','客单价']};
-       const idx = c => {
-         const list = ALIAS[c]||[c];
-         for(const a of list){ const i=header.findIndex(h=>h.trim()===a); if(i>=0) return i; }
-         for(const a of list){ const i=header.findIndex(h=>h.includes(a)); if(i>=0) return i; }
-         return -1;
-       };
+      const idx = c => {
+        const list = ALIAS[c]||[c];
+        for(const a of list){
+          let i = header.findIndex(h=>h.trim()===a);
+          if(i>=0) return i;
+        }
+        for(const a of list){
+          let i = header.findIndex(h=>h.includes(a));
+          if(i>=0) return i;
+        }
+        return -1;
+      };
       // 优选品sheet补充字段
       const extraMap = {};
       for(const name of wb.SheetNames){
         const json = XLSX.utils.sheet_to_json(wb.Sheets[name], {header:1, defval:null});
         const h = (json[0]||[]).map(x=>String(x||'').trim());
-        if(h.some(x=>x.includes('优选品活跃分享官人均GMV'))){
-          const iN=h.findIndex(x=>x.includes('组织名称')), iP=h.findIndex(x=>x.includes('优选品活跃分享官人均GMV')), iPr=h.findIndex(x=>x.includes('优选品客单价'));
+        if(h.some(x=>x.includes('优选品活跃分享官人均GMV')) || h.some(x=>x.trim()==='活跃分享官人均GMV')){
+          const iN=h.findIndex(x=>x.includes('组织名称'));
+          let iP=h.findIndex(x=>x.includes('优选品活跃分享官人均GMV'));
+          if(iP<0) iP=h.findIndex(x=>x.trim()==='活跃分享官人均GMV');
+          let iPr=h.findIndex(x=>x.includes('优选品客单价'));
+          if(iPr<0) iPr=h.findIndex(x=>x.trim()==='客单价');
           for(let i=1;i<json.length;i++){
             const r=json[i]; if(!r||!r[iN]) continue;
             extraMap[String(r[iN]).trim()] = [+r[iP]||0, +r[iPr]||0];
@@ -628,15 +638,24 @@ document.getElementById('fileInput').addEventListener('change', e=>{
             iXl=idx('销量'), iPrice=idx('客单价'), iNew=idx('新增激活'), iNewShare=idx('新增分享官'), iNewRate=idx('分享官激活率'), iYxSales=idx('优选品销量'),
             iAssistN=idx('协理人人均新增激活'), iAssistA=idx('协理人人均活跃'), iAssistCnt=idx('协理人数量');
       if(iName<0||iTotal<0||iType<0){ alert('未识别到「类型 / 组织名称 / 总GMV」列，请导入新版数据表'); return; }
+      // Excel 中数值可能以文本或公式缓存值形式读入；统一安全转换，空值按 0 处理，避免漏掉 GMV 为 0 的会客厅
+      const num = v => {
+        if(v==null || v==='') return 0;
+        if(typeof v === 'number') return Number.isFinite(v) ? v : 0;
+        const raw = String(v).trim();
+        const isPercent = /%$/.test(raw);
+        const n = Number(raw.replace(/[￥¥,，\s]/g,'').replace(/%$/,''));
+        return Number.isFinite(n) ? (isPercent ? n/100 : n) : 0;
+      };
       const recs = [];
       for(let i=1;i<rows.length;i++){
         const r = rows[i];
-        const typ = r[iType] ? String(r[iType]).trim() : '';
+        if(!r) continue;
+        const typ = r[iType] != null ? String(r[iType]).trim() : '';
         if(!typ) continue;
-        let name = r[iName] ? String(r[iName]).trim() : '';
+        let name = r[iName] != null ? String(r[iName]).trim() : '';
         if(!name) name = typ; // 非会客厅/总平台行
-        // 不因GMV为空或以文本存储而丢弃会客厅；空值统一按0处理。
-        const total = +r[iTotal]||0, yx = +r[iYx]||0, allO=+r[iAll]||0, actO=+r[iAct]||0;
+        const total = num(r[iTotal]), yx = num(r[iYx]), allO=num(r[iAll]), actO=num(r[iAct]);
         const ex = extraMap[name]||[0,0];
         recs.push({
           '排序':(typeof r[0]==='number')?r[0]:null,
@@ -668,6 +687,7 @@ document.getElementById('fileInput').addEventListener('change', e=>{
       const hallCnt = allHalls().length;
       document.getElementById('dataInfo').textContent = '当前数据：'+label+' 会客厅业绩（'+hallCnt+' 家会客厅）';
       resetFilters();
+      window.dispatchEvent(new Event('dashboard:data-imported'));
       alert('✅ 导入成功：'+hallCnt+' 家会客厅（含非会客厅/总平台汇总），面板已更新');
     }catch(err){ console.error(err); alert('解析失败：'+err.message); }
   };
