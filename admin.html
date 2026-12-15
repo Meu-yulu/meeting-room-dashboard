@@ -655,15 +655,23 @@ document.getElementById('fileInput').addEventListener('change', e=>{
             iXl=idx('销量'), iPrice=idx('客单价'), iNew=idx('新增激活'), iNewShare=idx('新增分享官'), iNewRate=idx('分享官激活率'), iYxSales=idx('优选品销量'),
             iAssistN=idx('协理人人均新增激活'), iAssistA=idx('协理人人均活跃'), iAssistCnt=idx('协理人数量');
       if(iName<0||iTotal<0||iType<0){ alert('未识别到「类型 / 组织名称 / 总GMV」列，请导入新版数据表'); return; }
+      // Excel 中数值可能以文本或公式缓存值形式读入；统一安全转换，空值按 0 处理，避免漏掉 GMV 为 0 的会客厅
+      const num = v => {
+        if(v==null || v==='') return 0;
+        if(typeof v === 'number') return Number.isFinite(v) ? v : 0;
+        const s = String(v).replace(/[￥¥,，\\s]/g,'').replace(/%$/,'');
+        const n = Number(s);
+        return Number.isFinite(n) ? n : 0;
+      };
       const recs = [];
       for(let i=1;i<rows.length;i++){
         const r = rows[i];
-        const typ = r[iType] ? String(r[iType]).trim() : '';
+        if(!r) continue;
+        const typ = r[iType] != null ? String(r[iType]).trim() : '';
         if(!typ) continue;
-        let name = r[iName] ? String(r[iName]).trim() : '';
+        let name = r[iName] != null ? String(r[iName]).trim() : '';
         if(!name) name = typ; // 非会客厅/总平台行
-        if(typeof r[iTotal] !== 'number') continue;
-        const total = +r[iTotal]||0, yx = +r[iYx]||0, allO=+r[iAll]||0, actO=+r[iAct]||0;
+        const total = num(r[iTotal]), yx = num(r[iYx]), allO=num(r[iAll]), actO=num(r[iAct]);
         const ex = extraMap[name]||[0,0];
         recs.push({
           '排序':(typeof r[0]==='number')?r[0]:null,
