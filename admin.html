@@ -659,9 +659,10 @@ document.getElementById('fileInput').addEventListener('change', e=>{
       const num = v => {
         if(v==null || v==='') return 0;
         if(typeof v === 'number') return Number.isFinite(v) ? v : 0;
-        const s = String(v).replace(/[￥¥,，\s]/g,'').replace(/%$/,'');
-        const n = Number(s);
-        return Number.isFinite(n) ? n : 0;
+        const raw = String(v).trim();
+        const isPercent = /%$/.test(raw);
+        const n = Number(raw.replace(/[￥¥,，\s]/g,'').replace(/%$/,''));
+        return Number.isFinite(n) ? (isPercent ? n/100 : n) : 0;
       };
       const recs = [];
       for(let i=1;i<rows.length;i++){
@@ -678,19 +679,19 @@ document.getElementById('fileInput').addEventListener('change', e=>{
           '类型':typ, '组织名称':name,
           '挂靠情况': iAttach>=0&&r[iAttach]?String(r[iAttach]).trim():null,
           '大区': iZone>=0?(r[iZone]??''):'',
-          '总GMV':total, '总GMV目标':+r[iGoal]||0,
-          '总GMV达成率': iAch>=0?(+r[iAch]||(total&&r[iGoal]?total/r[iGoal]:0)):0,
-          '优选品GMV':yx, '优选品占比': iRatio>=0?(+r[iRatio]||(total?yx/total:0)):(total?yx/total:0),
-          '全部分享官':allO, '活跃分享官数':actO, '分享官活跃率': iRate>=0?(+r[iRate]||(allO?actO/allO:0)):(allO?actO/allO:0),
+          '总GMV':total, '总GMV目标':num(r[iGoal]),
+          '总GMV达成率': iAch>=0?(r[iAch]!=null&&r[iAch]!==''?num(r[iAch]):(total&&num(r[iGoal])?total/num(r[iGoal]):0)):0,
+          '优选品GMV':yx, '优选品占比': iRatio>=0?(r[iRatio]!=null&&r[iRatio]!==''?num(r[iRatio]):(total?yx/total:0)):(total?yx/total:0),
+          '全部分享官':allO, '活跃分享官数':actO, '分享官活跃率': iRate>=0?(r[iRate]!=null&&r[iRate]!==''?num(r[iRate]):(allO?actO/allO:0)):(allO?actO/allO:0),
           '活跃分享官人均GMV':actO?total/actO:0,
-          '协理人数量': iAssistCnt>=0?(+r[iAssistCnt]||0):0,
-          '新增激活分享官': iNew>=0?(+r[iNew]||0):0,
-          '新增分享官': iNewShare>=0?(+r[iNewShare]||0):null,
-          '分享官激活率': iNewRate>=0?(+r[iNewRate]||null):(iNew>=0&&allO&&r[iNew]!=null?(+r[iNew]||0)/allO:null),
-          '协理人人均新增激活分享官数': iAssistN>=0?(+r[iAssistN]||0):0,
-          '协理人人均活跃分享官数': iAssistA>=0?(+r[iAssistA]||0):0,
-          '销量':+r[iXl]||0, '客单价':+r[iPrice]||0,
-          '优选品销量': iYxSales>=0?(+r[iYxSales]||0):0,
+          '协理人数量': iAssistCnt>=0?num(r[iAssistCnt]):0,
+          '新增激活分享官': iNew>=0?num(r[iNew]):0,
+          '新增分享官': iNewShare>=0?num(r[iNewShare]):null,
+          '分享官激活率': iNewRate>=0?(r[iNewRate]!=null&&r[iNewRate]!==''?num(r[iNewRate]):(iNew>=0&&allO?num(r[iNew])/allO:null)):(iNew>=0&&allO?num(r[iNew])/allO:null),
+          '协理人人均新增激活分享官数': iAssistN>=0?num(r[iAssistN]):0,
+          '协理人人均活跃分享官数': iAssistA>=0?num(r[iAssistA]):0,
+          '销量':num(r[iXl]), '客单价':num(r[iPrice]),
+          '优选品销量': iYxSales>=0?num(r[iYxSales]):0,
           '优选品活跃分享官人均GMV':ex[0], '优选品客单价':ex[1]
         });
       }
@@ -712,7 +713,7 @@ document.getElementById('fileInput').addEventListener('change', e=>{
 });
 
 initZoneFilter();
-document.getElementById('dataInfo').textContent = (window.DASHBOARD_META&&window.DASHBOARD_META.label ? '当前数据：'+window.DASHBOARD_META.label+' 会客厅业绩（'+allHalls().length+' 家会客厅）' : '当前数据：12.1 会客厅业绩（'+allHalls().length+' 家会客厅）');
+document.getElementById('dataInfo').textContent = (window.DASHBOARD_META&&window.DASHBOARD_META.label ? '当前数据：'+window.DASHBOARD_META.label+' 会客厅业绩（'+allHalls().length+' 家会客厅）' : '当前数据：默认数据（'+allHalls().length+' 家会客厅）');
 const fCoachSel = document.getElementById('fCoach');
 fCoachSel.options[0].textContent = '不筛选（全部'+records.filter(isHall).length+'家）';
 render();
