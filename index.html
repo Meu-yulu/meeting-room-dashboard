@@ -199,11 +199,12 @@ const ALIAS_FIELD = Object.fromEntries(Object.entries(FIELD_ALIAS).map(([k,v])=>
 function toRec(row){
   const o = {};
   HDR.forEach((k,i)=> o[k] = row[i]);
+  if (['会客厅','总平台','非会客厅'].includes(String(o['组织名称']).trim())) o['类型'] = String(o['组织名称']).trim();
   if(o['优选品占比']===undefined) o['优选品占比'] = o['优选品GMV/总GMV（占比）'];
   return o;
 }
 
-let records = RAW.filter(r => r[1]).map(toRec);
+let records = RAW.filter(r => r && (r[1] || r[2])).map(toRec).filter(r => ['标准会客厅','卫星会客厅','会客厅','总平台','非会客厅'].includes(r['类型']));
 
 // ===== 计算派生字段：标准会客厅旗下卫星GMV =====
 function buildDerived(recs){
@@ -227,8 +228,8 @@ buildDerived(records);
 
 const isHall = r => r['类型']==='标准会客厅' || r['类型']==='卫星会客厅';
 const allHalls = () => records.filter(isHall);
-const platformRow = records.find(r=>r['类型']==='总平台') || {};
-const hallRow = records.find(r=>r['类型']==='会客厅') || {}; // 会客厅汇总行（去重后）
+
+ // 会客厅汇总行（去重后）
 const nonHallRow = {}; // 非会客厅 = 总平台 − 会客厅（推算）
 
 const charts = {};
@@ -279,7 +280,7 @@ function layerHtml(hallVal, nonVal){
     + '<span class="dot nonhall"></span>非会客厅：<b>' + nonVal + '</b></div>';
 }
 function renderPlatformKpis(){
-  const p = platformRow, h = hallRow;
+  const p = records.find(r=>r['类型']==='总平台') || {}, h = records.find(r=>r['类型']==='会客厅') || {};
   // 会客厅层取表中「会客厅」汇总行；非会客厅 = 总平台 − 会客厅
   const hallOf = key => (+h[key]||0);
   const nonOf = key => (+p[key]||0) - (+h[key]||0);
@@ -360,7 +361,7 @@ function renderTimeProgress(){
   const wrap = document.getElementById('timeProgressWrap');
   if(!tp){ wrap.style.display='none'; return; }
   wrap.style.display='';
-  const p = platformRow, h = hallRow;
+  const p = records.find(r=>r['类型']==='总平台') || {}, h = records.find(r=>r['类型']==='会客厅') || {};
   const total = +p['总GMV']||0, goal = +p['总GMV目标']||0;
   const achieve = goal ? total/goal : null;
   const pctText = (tp.pct*100).toFixed(2)+'%';
@@ -651,7 +652,10 @@ document.getElementById('fileInput').addEventListener('change', e=>{
       for(let i=1;i<rows.length;i++){
         const r = rows[i];
         if(!r) continue;
-        const typ = r[iType] != null ? String(r[iType]).trim() : '';
+        let typ = r[iType] != null ? String(r[iType]).trim() : '';
+        const summaryName = String(r[iName] ?? '').trim();
+        if (['会客厅','总平台','非会客厅'].includes(summaryName)) typ = summaryName;
+        if (!['标准会客厅','卫星会客厅','会客厅','总平台','非会客厅'].includes(typ)) continue;
         if(!typ) continue;
         let name = r[iName] != null ? String(r[iName]).trim() : '';
         if(!name) name = typ; // 非会客厅/总平台行
