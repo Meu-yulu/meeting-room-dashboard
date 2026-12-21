@@ -563,9 +563,16 @@ function render(){
   renderTimeProgress();
   renderPlatformKpis();
   renderKpis(f.all);
-  renderCharts(f);
+  // 图表依赖外部 ECharts；即使图表资源加载失败，也必须保证明细数据正常显示
   renderDiagnose(f);
   renderTable(f);
+  try {
+    renderCharts(f);
+  } catch(err) {
+    console.error('图表渲染失败，已保留指标及明细表：', err);
+    const rankSub = document.getElementById('rankSub');
+    if(rankSub) rankSub.textContent = '图表暂不可用，业绩明细数据仍可正常查看';
+  }
 }
 
 function initZoneFilter(){
