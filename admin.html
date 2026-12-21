@@ -641,6 +641,7 @@ document.getElementById('fileInput').addEventListener('change', e=>{
           const iN=h.findIndex(x=>x.includes('组织名称'));
           const iG=h.findIndex(x=>x.trim()==='优选品GMV');
           const iA=h.findIndex(x=>x.includes('活跃达人'));
+          const iP=h.findIndex(x=>x.includes('活跃分享官优选品人均GMV') || x.includes('优选品活跃分享官人均GMV'));
           const iPr=h.findIndex(x=>x.includes('优选品客单价'));
           const toNum = v => {
             if(v==null || v==='') return 0;
@@ -653,7 +654,7 @@ document.getElementById('fileInput').addEventListener('change', e=>{
             const r=json[i]; if(!r||!r[iN]) continue;
             const active=iA>=0?toNum(r[iA]):0;
             const yx=iG>=0?toNum(r[iG]):0;
-            const per=active>0?yx/active:0;
+            const per=iP>=0 && r[iP]!=null && r[iP]!=='' ? toNum(r[iP]) : (active>0?yx/active:0);
             const price=iPr>=0?toNum(r[iPr]):0;
             extraMap[String(r[iN]).trim()] = [per, price];
           }
@@ -701,7 +702,7 @@ document.getElementById('fileInput').addEventListener('change', e=>{
           '协理人数量': iAssistCnt>=0?num(r[iAssistCnt]):0,
           '新增激活分享官': iNew>=0?num(r[iNew]):0,
           '新增分享官': iNewShare>=0?num(r[iNewShare]):null,
-          '分享官激活率': iNewRate>=0?(r[iNewRate]!=null&&r[iNewRate]!==''?num(r[iNewRate]):(iNew>=0&&allO?num(r[iNew])/allO:null)):(iNew>=0&&allO?num(r[iNew])/allO:null),
+          '分享官激活率': iNewRate>=0?(r[iNewRate]!=null&&r[iNewRate]!==''?num(r[iNewRate]):(iNew>=0&&iNewShare>=0&&num(r[iNewShare])>0?num(r[iNew])/num(r[iNewShare]):0)):(iNew>=0&&iNewShare>=0&&num(r[iNewShare])>0?num(r[iNew])/num(r[iNewShare]):0),
           '协理人人均新增激活分享官数': iAssistN>=0?num(r[iAssistN]):0,
           '协理人人均活跃分享官数': iAssistA>=0?num(r[iAssistA]):0,
           '销量':num(r[iXl]), '客单价':num(r[iPrice]),
