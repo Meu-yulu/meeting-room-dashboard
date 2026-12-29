@@ -206,7 +206,7 @@ const COACH_MAP = {
 
 const FIELD_ALIAS = {
   '排序':'rank','类型':'type','组织名称':'name','挂靠情况':'attach','大区':'zone',
-  '总GMV':'total','总GMV目标':'goal','总GMV达成率':'ach','优选品GMV':'yx','优选品占比':'yxr',
+  '总GMV':'total','实付GMV':'paidTotal','原始总GMV':'originalTotal','总GMV目标':'goal','总GMV达成率':'ach','优选品GMV':'yx','实付优选品GMV':'paidYx','原始优选品GMV':'originalYx','优选品占比':'yxr',
   '全部分享官':'allO','活跃分享官数':'actO','分享官活跃率':'rate','协理人数量':'assistCnt',
   '新增分享官':'newOfficer','新增激活分享官':'newO','分享官激活率':'newRate','协理人人均新增激活分享官数':'assistNew',
   '协理人人均活跃分享官数':'assistAct','活跃分享官人均GMV':'perGMV','销量':'sales','客单价':'price',
@@ -231,7 +231,7 @@ function buildDerived(recs){
     if(r['类型']==='卫星会客厅' && r['挂靠情况'] && r['挂靠情况']!=='无'){
       const k = r['挂靠情况'];
       sat[k] = sat[k] || {gmv:0, cnt:0};
-      sat[k].gmv += (+r['总GMV']||0);
+      sat[k].gmv += (+r['实付GMV']||+r['总GMV']||0);
       sat[k].cnt += 1;
     }
   });
@@ -436,7 +436,7 @@ function renderCharts(f){
 // ===== 明细表：新表全字段 + 旗下卫星GMV，前4列冻结 =====
 const STICKY_COLS = ['组织名称'];
 const STICKY_W = [190];
-const TABLE_COLS = ["组织名称","类型","挂靠情况","大区","总GMV","旗下卫星GMV","总GMV目标","总GMV达成率","优选品GMV","优选品占比","全部分享官","活跃分享官数","分享官活跃率","活跃分享官人均GMV","协理人数量","新增分享官","新增激活分享官","分享官激活率","协理人人均新增激活分享官数","协理人人均活跃分享官数","销量","客单价","优选品销量","优选品活跃分享官人均GMV","优选品客单价"];
+const TABLE_COLS = ["组织名称","类型","挂靠情况","大区","总GMV","实付GMV","旗下卫星GMV","总GMV目标","总GMV达成率","原始总GMV","优选品GMV","实付优选品GMV","原始优选品GMV","优选品占比","全部分享官","活跃分享官数","分享官活跃率","活跃分享官人均GMV","协理人数量","新增分享官","新增激活分享官","分享官激活率","协理人人均新增激活分享官数","协理人人均活跃分享官数","销量","客单价","实付客单价","优选品销量","优选品活跃分享官人均GMV","优选品客单价"];
 
 let sortCol = null, sortDir = -1;
 
@@ -661,12 +661,17 @@ document.getElementById('fileInput').addEventListener('change', e=>{
         }
       }
       const iType=idx('类型'), iAttach=idx('挂靠情况'),
-            iName=idx('组织名称'), iZone=idx('大区'), iTotal=idx('总GMV'), iGoal=idx('总GMV目标'),
-            iAch=idx('达成率'), iYx=idx('优选品GMV'), iRatio=idx('占比'),
-            iAll=idx('全部分享官'), iAct=idx('活跃分享官数'), iRate=idx('活跃率'),
-            iXl=idx('销量'), iPrice=idx('客单价'), iNew=idx('新增激活'), iNewShare=idx('新增分享官'), iNewRate=idx('分享官激活率'), iYxSales=idx('优选品销量'),
-            iAssistN=idx('协理人人均新增激活'), iAssistA=idx('协理人人均活跃'), iAssistCnt=idx('协理人数量');
-      if(iName<0||iTotal<0||iType<0){ alert('未识别到「类型 / 组织名称 / 总GMV」列，请导入新版数据表'); return; }
+            iName=idx('组织名称'), iZone=idx('大区'),
+            iTotalOriginal=idx('总GMV'), iTotalPaid=idx('实付总GMV'),
+            iGoal=idx('总GMV目标'), iAch=idx('实付总GMV达成率'),
+            iYxOriginal=idx('优选品GMV'), iYxPaid=idx('优选品实付GMV'),
+            iRatio=idx('实付优选品GMV/实付总GMV（占比）'),
+            iAll=idx('全部分享官'), iAct=idx('活跃分享官'), iRate=idx('分享官活跃率'),
+            iXl=idx('销量'), iPrice=idx('实付客单价'), iNew=idx('新增激活分享官'),
+            iNewShare=idx('新增分享官'), iNewRate=idx('分享官激活率'), iYxSales=idx('优选品销量'),
+            iPerGMV=idx('活跃分享官人均实付GMV'),
+            iAssistN=idx('协理人人均新增激活分享官数'), iAssistA=idx('协理人人均活跃分享官数'), iAssistCnt=idx('协理人数量');
+      if(iName<0||iType<0||iTotalPaid<0||iYxPaid<0){ alert('未识别到新版数据表必需列：类型、组织名称、实付总GMV、优选品实付GMV'); return; }
       // Excel 中数值可能以文本或公式缓存值形式读入；统一安全转换，空值按 0 处理，避免漏掉 GMV 为 0 的会客厅
       const num = v => {
         if(v==null || v==='') return 0;
@@ -687,27 +692,29 @@ document.getElementById('fileInput').addEventListener('change', e=>{
         if(!typ) continue;
         let name = r[iName] != null ? String(r[iName]).trim() : '';
         if(!name) name = typ; // 非会客厅/总平台行
-        const total = num(r[iTotal]), yx = num(r[iYx]), allO=num(r[iAll]), actO=num(r[iAct]);
+        const totalOriginal=num(r[iTotalOriginal]), total=num(r[iTotalPaid]), yxOriginal=num(r[iYxOriginal]), yx=num(r[iYxPaid]), allO=num(r[iAll]), actO=num(r[iAct]);
         const ex = extraMap[name]||[0,0];
         recs.push({
           '排序':(typeof r[0]==='number')?r[0]:null,
           '类型':typ, '组织名称':name,
           '挂靠情况': iAttach>=0&&r[iAttach]?String(r[iAttach]).trim():null,
           '大区': iZone>=0?(r[iZone]??''):'',
-          '总GMV':total, '总GMV目标':num(r[iGoal]),
-          '总GMV达成率': iAch>=0?(r[iAch]!=null&&r[iAch]!==''?num(r[iAch]):(total&&num(r[iGoal])?total/num(r[iGoal]):0)):0,
-          '优选品GMV':yx, '优选品占比': iRatio>=0?(r[iRatio]!=null&&r[iRatio]!==''?num(r[iRatio]):(total?yx/total:0)):(total?yx/total:0),
+          '总GMV':total, '实付GMV':total, '原始总GMV':totalOriginal, '总GMV目标':num(r[iGoal]),
+          '总GMV达成率': iAch>=0?(r[iAch]!=null&&r[iAch]!==''?num(r[iAch]):(total&&num(r[iGoal])?total/num(r[iGoal]):0)):(total&&num(r[iGoal])?total/num(r[iGoal]):0),
+          '优选品GMV':yx, '实付优选品GMV':yx, '原始优选品GMV':yxOriginal,
+          '优选品占比': iRatio>=0?(r[iRatio]!=null&&r[iRatio]!==''?num(r[iRatio]):(total?yx/total:0)):(total?yx/total:0),
           '全部分享官':allO, '活跃分享官数':actO, '分享官活跃率': iRate>=0?(r[iRate]!=null&&r[iRate]!==''?num(r[iRate]):(allO?actO/allO:0)):(allO?actO/allO:0),
-          '活跃分享官人均GMV':actO?total/actO:0,
+          '活跃分享官人均GMV': iPerGMV>=0?num(r[iPerGMV]):(actO?total/actO:0),
           '协理人数量': iAssistCnt>=0?num(r[iAssistCnt]):0,
           '新增激活分享官': iNew>=0?num(r[iNew]):0,
           '新增分享官': iNewShare>=0?num(r[iNewShare]):null,
           '分享官激活率': iNewRate>=0?(r[iNewRate]!=null&&r[iNewRate]!==''?num(r[iNewRate]):(iNew>=0&&iNewShare>=0&&num(r[iNewShare])>0?num(r[iNew])/num(r[iNewShare]):0)):(iNew>=0&&iNewShare>=0&&num(r[iNewShare])>0?num(r[iNew])/num(r[iNewShare]):0),
           '协理人人均新增激活分享官数': iAssistN>=0?num(r[iAssistN]):0,
           '协理人人均活跃分享官数': iAssistA>=0?num(r[iAssistA]):0,
-          '销量':num(r[iXl]), '客单价':num(r[iPrice]),
+          '销量':num(r[iXl]), '客单价':num(r[iPrice]), '实付客单价':num(r[iPrice]),
           '优选品销量': iYxSales>=0?num(r[iYxSales]):0,
-          '优选品活跃分享官人均GMV':ex[0], '优选品客单价':ex[1]
+          '优选品活跃分享官人均GMV':ex[0], '优选品客单价':ex[1],
+          '原始总GMV':totalOriginal, '原始优选品GMV':yxOriginal
         });
       }
       if(!recs.length){ alert('未解析到有效数据行'); return; }
