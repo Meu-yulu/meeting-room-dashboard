@@ -637,11 +637,11 @@ document.getElementById('fileInput').addEventListener('change', e=>{
       for(const name of wb.SheetNames){
         const json = XLSX.utils.sheet_to_json(wb.Sheets[name], {header:1, defval:null});
         const h = (json[0]||[]).map(x=>String(x||'').trim());
-        if(h.some(x=>x.trim()==='优选品GMV') && h.some(x=>x.includes('活跃达人'))){
+        if(h.some(x=>x.trim()==='优选品GMV') && h.some(x=>x.includes('活跃分享官'))){
           const iN=h.findIndex(x=>x.includes('组织名称'));
           const iG=h.findIndex(x=>x.trim()==='优选品GMV');
           const iA=h.findIndex(x=>x.includes('活跃达人'));
-          const iP=h.findIndex(x=>x.includes('活跃分享官优选品人均GMV') || x.includes('优选品活跃分享官人均GMV'));
+          const iP=h.findIndex(x=>x.includes('优选品活跃分享官人均GMV') || x.includes('活跃分享官人均实付GMV'));
           const iPr=h.findIndex(x=>x.includes('优选品客单价'));
           const toNum = v => {
             if(v==null || v==='') return 0;
