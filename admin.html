@@ -775,13 +775,14 @@ render();
     if(!token){ alert('请先填写并保存 GitHub Token'); return; }
     btnDeploy.disabled = true; statusEl.textContent = '🚀 正在部署…';
     try{
-      const rows = records.map(o => HDR.map(k=>{
+      const EXPORT_HDR = [...new Set([...HDR,'实付GMV','原始总GMV','实付优选品GMV','原始优选品GMV','实付客单价'])];
+      const rows = records.map(o => EXPORT_HDR.map(k=>{
         if(k==='优选品GMV/总GMV（占比）') return o['优选品占比']!=null?+o['优选品占比']||0:null;
         const v = o[k];
         return (v==null||v==='')?null:(typeof v==='number'?v:String(v));
       }));
       const lbl = (document.getElementById('dataInfo').textContent.match(/当前数据：([^ ]+)/)||[])[1] || '';
-      const content = 'window.DASHBOARD_META=' + JSON.stringify({label:lbl}) + ';\nwindow.DASHBOARD_HDR=' + JSON.stringify(HDR) + ';\nwindow.DASHBOARD_RAW=' + JSON.stringify(rows) + ';\n';
+      const content = 'window.DASHBOARD_META=' + JSON.stringify({label:lbl}) + ';\nwindow.DASHBOARD_HDR=' + JSON.stringify(EXPORT_HDR) + ';\nwindow.DASHBOARD_RAW=' + JSON.stringify(rows) + ';\n';
       const api = 'https://api.github.com/repos/meu-yulu/meeting-room-dashboard/contents/data.js';
       let sha = null;
       const res = await fetch(api, {headers:{'Authorization':'Bearer '+token,'User-Agent':'admin'}});
