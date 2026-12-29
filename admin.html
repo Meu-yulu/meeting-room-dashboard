@@ -619,15 +619,28 @@ document.getElementById('fileInput').addEventListener('change', e=>{
         if(h.some(x=>x.includes('总GMV')) && h.some(x=>x.includes('组织名称')) && !rows){ rows=json; header=h; }
       }
       if(!rows){ alert('未识别到数据表'); return; }
-      const ALIAS = {'活跃分享官数':['活跃分享官数','活跃分享官'], '优选品客单价':['优选品客单价','客单价']};
+      // 按字段名识别列，不依赖固定列号；兼容新版“实付 GMV”空格写法
+      const ALIAS = {
+        'GMV':['GMV','总GMV'],
+        '实付总GMV':['实付 GMV','实付GMV','实付总GMV'],
+        '实付GMV':['实付 GMV','实付GMV','实付总GMV'],
+        '总GMV目标':['总GMV目标'],
+        '实付总GMV达成率':['实付总GMV达成率','实付GMV达成率'],
+        '优选品实付GMV':['优选品实付GMV','实付优选品GMV'],
+        '活跃分享官数':['活跃分享官数','活跃分享官'],
+        '活跃分享官人均实付GMV':['活跃分享官人均实付GMV','活跃分享官人均GMV'],
+        '优选品客单价':['优选品客单价','客单价']
+      };
+      const norm = v => String(v??'').replace(/[\\s\\u3000]/g,'').trim();
       const idx = c => {
         const list = ALIAS[c]||[c];
         for(const a of list){
-          let i = header.findIndex(h=>h.trim()===a);
+          const i = header.findIndex(h=>norm(h)===norm(a));
           if(i>=0) return i;
         }
-        for(const a of list){
-          let i = header.findIndex(h=>h.includes(a));
+        // 只允许较长字段名做包含匹配，避免“GMV”等短字段误命中其它指标
+        for(const a of list.filter(x=>norm(x).length>=5)){
+          const i = header.findIndex(h=>norm(h).includes(norm(a)));
           if(i>=0) return i;
         }
         return -1;
@@ -662,7 +675,7 @@ document.getElementById('fileInput').addEventListener('change', e=>{
       }
       const iType=idx('类型'), iAttach=idx('挂靠情况'),
             iName=idx('组织名称'), iZone=idx('大区'),
-            iTotalOriginal=idx('总GMV'), iTotalPaid=idx('实付总GMV'),
+            iTotalOriginal=idx('GMV'), iTotalPaid=idx('实付总GMV'),
             iGoal=idx('总GMV目标'), iAch=idx('实付总GMV达成率'),
             iYxOriginal=idx('优选品GMV'), iYxPaid=idx('优选品实付GMV'),
             iRatio=idx('实付优选品GMV/实付总GMV（占比）'),
