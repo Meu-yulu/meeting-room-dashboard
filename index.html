@@ -188,7 +188,7 @@ const COACH_MAP = {
 
 const FIELD_ALIAS = {
   '排序':'rank','类型':'type','组织名称':'name','挂靠情况':'attach','大区':'zone',
-  '总GMV':'total','总GMV目标':'goal','总GMV达成率':'ach','优选品GMV':'yx','优选品占比':'yxr',
+  '总GMV':'total','实付GMV':'paidTotal','原始总GMV':'originalTotal','总GMV目标':'goal','总GMV达成率':'ach','优选品GMV':'yx','实付优选品GMV':'paidYx','原始优选品GMV':'originalYx','优选品占比':'yxr',
   '全部分享官':'allO','活跃分享官数':'actO','分享官活跃率':'rate','协理人数量':'assistCnt',
   '新增分享官':'newOfficer','新增激活分享官':'newO','分享官激活率':'newRate','协理人人均新增激活分享官数':'assistNew',
   '协理人人均活跃分享官数':'assistAct','活跃分享官人均GMV':'perGMV','销量':'sales','客单价':'price',
@@ -213,7 +213,7 @@ function buildDerived(recs){
     if(r['类型']==='卫星会客厅' && r['挂靠情况'] && r['挂靠情况']!=='无'){
       const k = r['挂靠情况'];
       sat[k] = sat[k] || {gmv:0, cnt:0};
-      sat[k].gmv += (+r['总GMV']||0);
+      sat[k].gmv += (+r['实付GMV']||+r['总GMV']||0);
       sat[k].cnt += 1;
     }
   });
@@ -418,7 +418,7 @@ function renderCharts(f){
 // ===== 明细表：新表全字段 + 旗下卫星GMV，前4列冻结 =====
 const STICKY_COLS = ['组织名称'];
 const STICKY_W = [190];
-const TABLE_COLS = ["组织名称","类型","挂靠情况","大区","总GMV","旗下卫星GMV","总GMV目标","总GMV达成率","优选品GMV","优选品占比","全部分享官","活跃分享官数","分享官活跃率","活跃分享官人均GMV","协理人数量","新增分享官","新增激活分享官","分享官激活率","协理人人均新增激活分享官数","协理人人均活跃分享官数","销量","客单价","优选品销量","优选品活跃分享官人均GMV","优选品客单价"];
+const TABLE_COLS = ["组织名称","类型","挂靠情况","大区","总GMV","实付GMV","旗下卫星GMV","总GMV目标","总GMV达成率","原始总GMV","优选品GMV","实付优选品GMV","原始优选品GMV","优选品占比","全部分享官","活跃分享官数","分享官活跃率","活跃分享官人均GMV","协理人数量","新增分享官","新增激活分享官","分享官激活率","协理人人均新增激活分享官数","协理人人均活跃分享官数","销量","客单价","实付客单价","优选品销量","优选品活跃分享官人均GMV","优选品客单价"];
 
 let sortCol = null, sortDir = -1;
 
