@@ -303,12 +303,16 @@ function renderPlatformKpis(){
   const hallOf = key => (+h[key]||0);
   const nonOf = key => (+p[key]||0) - (+h[key]||0);
   const hallTotal = fmt2(hallOf('总GMV')), nonTotal = fmt2(nonOf('总GMV'));
-  const hallYx = fmt2(hallOf('优选品GMV')), nonYx = fmt2(nonOf('优选品GMV'));
+  // 总平台汇总行目前仅提供原始「优选品GMV」，未提供「优选品实付GMV」。
+  // 总平台优选品卡及其分层统一使用原始GMV口径，避免将空白实付值当作0再减去会客厅实付值。
+  const platformYxRaw = +p['原始优选品GMV'] || +p['优选品GMV'] || 0;
+  const hallYxRaw = +h['原始优选品GMV'] || +h['优选品GMV'] || 0;
+  const hallYx = fmt2(hallYxRaw), nonYx = fmt2(platformYxRaw - hallYxRaw);
   const hallAct = fmt(hallOf('活跃分享官数')), nonAct = fmt(nonOf('活跃分享官数'));
   const hallNew = fmt(hallOf('新增激活分享官')), nonNew = fmt(nonOf('新增激活分享官'));
   document.getElementById('kpisPlatform').innerHTML = `
   <div class="kpi blue"><div class="name">总平台 GMV</div><div class="val">¥${fmt2(+p['总GMV']||0)}</div>${layerHtml('¥'+hallTotal, '¥'+nonTotal)}</div>
-  <div class="kpi orange"><div class="name">总平台优选品 GMV</div><div class="val">¥${fmt2(+p['优选品GMV']||0)}</div>${layerHtml('¥'+hallYx, '¥'+nonYx)}</div>
+  <div class="kpi orange"><div class="name">总平台优选品 GMV</div><div class="val">¥${fmt2(platformYxRaw)}</div>${layerHtml('¥'+hallYx, '¥'+nonYx)}</div>
   <div class="kpi green"><div class="name">活跃分享官总数</div><div class="val">${fmt(+p['活跃分享官数']||0)}<small> 人</small></div>${layerHtml(hallAct+' 人', nonAct+' 人')}</div>
   <div class="kpi purple"><div class="name">新增活跃分享官总数</div><div class="val">${fmt(+p['新增激活分享官']||0)}<small> 人</small></div>${layerHtml(hallNew+' 人', nonNew+' 人')}</div>`;
 }
